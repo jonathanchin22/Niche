@@ -49,10 +49,15 @@ http.createServer((req, res) => {
   }
 
   if (req.url.startsWith("/rest/v1")) {
+    // Signed out, supabase-js sends the anon key as the bearer. In real
+    // Supabase that's a JWT for the anon role; here it's a placeholder, so
+    // drop it and let PostgREST fall back to its anon role (PGRST_DB_ANON_ROLE).
+    const headers = { ...req.headers, host: POSTGREST.host }
+    if (auth.split(" ")[1]?.split(".").length !== 3) delete headers.authorization
     const proxy = http.request({
       host: POSTGREST.hostname, port: POSTGREST.port, method: req.method,
       path: req.url.slice("/rest/v1".length) || "/",
-      headers: { ...req.headers, host: POSTGREST.host },
+      headers,
     }, upstream => {
       const headers = { ...upstream.headers }
       delete headers["access-control-allow-origin"]
