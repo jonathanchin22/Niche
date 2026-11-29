@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
+import { INVITE_COOKIE } from "@niche/shared-types"
 
-const PUBLIC_ROUTES = ["/auth/login", "/auth/signup", "/auth/callback", "/join", "/privacy", "/terms", "/credits"]
+// /i/<username> invite pages are for people who don't have an account yet.
+const PUBLIC_ROUTES = ["/auth/login", "/auth/signup", "/auth/callback", "/join", "/privacy", "/terms", "/credits", "/i/"]
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -37,6 +39,16 @@ export async function middleware(request: NextRequest) {
   // Logged in but on login/signup page — redirect home
   if (user && (pathname === "/auth/login" || pathname === "/auth/signup")) {
     return NextResponse.redirect(new URL("/", request.url))
+  }
+
+  // Signed in with an invite still pending (every sign-in path ends on home):
+  // finish it. Skipped for prefetches so hovering a link never follows anyone.
+  const isPrefetch = request.headers.get("next-router-prefetch") === "1" || request.headers.get("purpose") === "prefetch"
+  if (user && !isPrefetch && pathname === "/" && request.cookies.get(INVITE_COOKIE)?.value) {
+    const redirect = NextResponse.redirect(new URL("/invite/accept", request.url))
+    // Keep any session cookies refreshed above.
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie))
+    return redirect
   }
 
   return response

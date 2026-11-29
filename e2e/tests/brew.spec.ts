@@ -491,3 +491,51 @@ test.describe("explore: every café, reviewed or not", () => {
     await expect(page.getByText("no cups yet")).toBeVisible()
   })
 })
+
+// Last on purpose: it makes newbie follow priya, which the newcomer test above relies on not being true.
+test.describe("invite links", () => {
+  test("a friend's link works signed out, and joining from it follows them", async ({ page, context }) => {
+    await page.goto("/i/priya")
+    await expect(page).toHaveURL(/\/i\/priya$/)
+    await expect(page.getByRole("heading", { name: /Priya saved you/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: /Priya’s top/ })).toBeVisible()
+
+    await page.getByRole("link", { name: "join brew with Priya" }).click()
+    await expect(page).toHaveURL(/\/auth\/login\?invite=priya/)
+    await expect(page.getByText("invited by @priya")).toBeVisible()
+
+    // Any sign-in method ends on home, which finishes the invite.
+    await signInAs(context, "newbie")
+    await page.goto("/")
+    await expect(page).toHaveURL(/\/\?invited_by=priya$/)
+    await expect(page.getByText("you’re following @priya")).toBeVisible()
+    await expect(page.getByText("via priya")).toBeVisible() // her flat white is now the cover
+
+    // The invite is used up: home is ordinary from here on.
+    await page.goto("/")
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByText("you’re following @priya")).toHaveCount(0)
+  })
+
+  test("a link alone never makes a signed-in person follow anyone", async ({ page, context }) => {
+    await signInAs(context, "jonah")
+    await page.goto("/i/maya/join")
+    await expect(page).toHaveURL(/\/i\/maya$/)
+    await expect(page.getByRole("button", { name: "follow", exact: true })).toBeVisible()
+    await page.goto("/invite/accept")
+    await expect(page).toHaveURL(/\/$/)
+  })
+
+  test("your own link offers to share it", async ({ page, context }) => {
+    await signInAs(context, "maya")
+    await page.goto("/i/maya")
+    await expect(page.getByRole("heading", { name: /this is your/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: "share your link" })).toBeVisible()
+    await expect(page.getByLabel("Your invite link")).toHaveValue(/\/i\/maya$/)
+  })
+
+  test("an invite for someone who doesn't exist is a not-found page", async ({ page }) => {
+    await page.goto("/i/nobody_here")
+    await expect(page.getByText("nothing brewing here.")).toBeVisible()
+  })
+})

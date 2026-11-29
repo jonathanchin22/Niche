@@ -8,6 +8,7 @@ import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, iceLabel, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/boba"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
+import InviteButton from "@/components/invite/InviteButton"
 import ProfileTabs, { type ProfileTab } from "./ProfileTabs"
 import SafetyMenu from "@/components/safety/SafetyMenu"
 
@@ -120,6 +121,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
           </div>
         )}
 
+        {isOwn && <div style={{ marginTop: 12 }}><InviteButton username={profile.username} label="invite friends" variant="sm" /></div>}
         {!isOwn && !isBlocked && <div style={{ marginTop: 12 }}><FollowButton viewerId={viewerId} targetId={profile.id} initialFollowing={!!isFollowing} /></div>}
         {!isOwn && isBlocked && (
           <p className="t-meta" style={{ marginTop: 12 }}>

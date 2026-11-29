@@ -1,10 +1,19 @@
 "use client"
 
 import { track } from "@niche/analytics"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient, signIn, signInWithOAuth, signUp } from "@niche/auth/client"
+import { INVITE_COOKIE, normalizeInviteUsername } from "@niche/shared-types"
 import { Wordmark } from "@/components/home/Cover"
+
+/** Who invited this visitor, if they came from an invite page (see /i/[username]/join). */
+function pendingInvite(): string | null {
+  const fromUrl = normalizeInviteUsername(new URLSearchParams(window.location.search).get("invite"))
+  if (fromUrl) return fromUrl
+  const cookie = document.cookie.split("; ").find(c => c.startsWith(`${INVITE_COOKIE}=`))
+  return normalizeInviteUsername(cookie?.slice(INVITE_COOKIE.length + 1))
+}
 
 type Mode = "login" | "signup"
 
@@ -18,6 +27,16 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [invitedBy, setInvitedBy] = useState<string | null>(null)
+
+  useEffect(() => { setInvitedBy(pendingInvite()) }, [])
+
+  // With an invite pending, home finishes it (the middleware follows the
+  // inviter), so go there with a full load rather than a client transition.
+  function goHome(path = "/") {
+    if (invitedBy && path === "/") window.location.assign("/")
+    else router.push(path)
+  }
 
   // After signing in, send people who haven't joined boba yet to the one-tap join screen.
   async function routeAfterAuth() {
@@ -30,7 +49,7 @@ export default function LoginPage() {
       .eq("user_id", user.id)
       .eq("app_id", "boba")
       .maybeSingle()
-    router.push(membership ? "/" : "/join")
+    goHome(membership ? "/" : "/join")
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -40,8 +59,8 @@ export default function LoginPage() {
     try {
       if (mode === "signup") {
         await signUp({ email, password, username, display_name: displayName, source_app_id: "boba" })
-        track("signed_up", { method: "email" })
-        router.push("/")
+        track("signed_up", { method: "email", invited: !!invitedBy })
+        goHome("/")
       } else {
         await signIn({ email, password })
         track("signed_in", { method: "email" })
@@ -73,6 +92,13 @@ export default function LoginPage() {
         <Wordmark size={72} />
         <p className="t-hand" style={{ fontSize: 23, color: "var(--c-mid)" }}>bubble tea, ranked by fans</p>
       </section>
+
+      {invitedBy && (
+        <p role="status" style={{ margin: "18px 24px 0", padding: "12px 16px", fontSize: 14, lineHeight: 1.45, textAlign: "center", color: "var(--c-ink)", background: "var(--c-jade-soft)", borderRadius: 18 }}>
+          <span className="t-hand" style={{ display: "block", fontSize: 21, color: "var(--c-jade)", lineHeight: 1.1 }}>@{invitedBy} invited you!</span>
+          Sign in or make an account and you’ll follow them.
+        </p>
+      )}
 
       {!showEmail ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "26px 24px 0" }}>

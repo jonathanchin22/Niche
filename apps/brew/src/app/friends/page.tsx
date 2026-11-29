@@ -1,9 +1,10 @@
 import Link from "next/link"
 import { getServerSession } from "@niche/auth/server"
-import { getActivity, getSuggestedPeople, type ActivityItem } from "@niche/database"
+import { getActivity, getFollowing, getProfile, getSuggestedPeople, type ActivityItem } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import { Avatar, PageTitle, SectionHeading } from "@/components/ui/Primitives"
 import FollowButton from "@/components/profile/FollowButton"
+import InviteButton from "@/components/invite/InviteButton"
 import { APP_ID, isHomePlace, timeAgo } from "@/lib/brew"
 import PeopleSearch from "./PeopleSearch"
 
@@ -25,15 +26,22 @@ export default async function FriendsPage() {
   const { supabase, user } = await getServerSession()
   if (!user) return null
 
-  const [activity, suggestions] = await Promise.all([
+  const [activity, suggestions, profile, following] = await Promise.all([
     getActivity(supabase, { user_id: user.id, app_id: APP_ID }).catch(() => []),
     getSuggestedPeople(supabase, { user_id: user.id, app_id: APP_ID }).catch(() => []),
+    getProfile(supabase, user.id),
+    getFollowing(supabase, user.id).catch(() => []),
   ])
+
+  // Up top while you follow almost nobody; a quiet footer once you do.
+  const invite = profile?.username && <InviteCard username={profile.username} />
+  const inviteFirst = following.length < 3
 
   return (
     <AppShell>
       <PageTitle>friends</PageTitle>
       <PeopleSearch viewerId={user.id} />
+      {inviteFirst && invite}
 
       <SectionHeading>lately</SectionHeading>
       <section style={{ padding: "0 24px" }}>
@@ -79,6 +87,20 @@ export default async function FriendsPage() {
           </section>
         </>
       )}
+
+      {!inviteFirst && invite}
     </AppShell>
+  )
+}
+
+/** Your invite link: whoever joins from it follows you, so they start with your cups. */
+function InviteCard({ username }: { username: string }) {
+  return (
+    <section aria-labelledby="invite-heading" style={{ margin: "26px 24px 0", padding: "18px 18px 16px", background: "var(--c-paper)", border: "1px solid var(--c-rule)", borderRadius: 2, display: "flex", flexDirection: "column", gap: 10 }}>
+      <span className="t-label" style={{ letterSpacing: "0.14em" }}>your invite link</span>
+      <h2 id="invite-heading" className="t-title" style={{ fontSize: 24, lineHeight: 1.1 }}>brew is better with people whose taste you trust.</h2>
+      <p className="t-meta" style={{ fontSize: 13, lineHeight: 1.5 }}>Send it to the friend you always ask for café tips. When they join, they follow you and start with your cups on their page.</p>
+      <InviteButton username={username} label="send your link" showLink />
+    </section>
   )
 }
