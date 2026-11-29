@@ -1,13 +1,24 @@
+import type { ReactNode } from "react"
 import Link from "next/link"
+import InviteButton from "@/components/invite/InviteButton"
 import { Underline } from "@/components/ui/Doodles"
 import { PlusIcon } from "@/components/ui/Primitives"
 import { Masthead } from "./Cover"
 
 /** First run: shown until someone has logged a cup or followed a friend. */
-export function Welcome({ issue, date, peopleHere }: { issue: number; date: string; peopleHere: number }) {
+export function Welcome({ issue, date, peopleHere, username, note }: {
+  issue: number
+  date: string
+  peopleHere: number
+  /** The viewer's username, for their invite link. */
+  username?: string
+  /** Shown under the masthead, e.g. "you're following priya" after an invite. */
+  note?: ReactNode
+}) {
   return (
     <div>
       <Masthead issue={issue} date={date} />
+      {note}
       <img src="/img/welcome.jpg" alt="Friends clinking latte cups" className="photo" style={{ width: "calc(100% - 24px)", height: 300, margin: "0 12px" }} />
 
       <section style={{ display: "flex", flexDirection: "column", gap: 8, padding: "18px 24px 0" }}>
@@ -21,6 +32,7 @@ export function Welcome({ issue, date, peopleHere }: { issue: number; date: stri
         <Link href="/friends" className="btn btn-secondary">
           find friends{peopleHere > 0 ? ` · ${peopleHere} already here` : ""}
         </Link>
+        {username && <InviteButton username={username} label="invite a friend to brew" variant="secondary" />}
       </div>
     </div>
   )

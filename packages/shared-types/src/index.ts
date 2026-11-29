@@ -220,3 +220,22 @@ export interface ApiError {
   message: string
   details?: unknown
 }
+
+// ─── Invite links ─────────────────────────────────────────────────────────────
+// /i/<username> is a friend's personal invite link. Tapping "join" there while
+// signed out remembers the inviter in this cookie; after sign-in (any method)
+// the app follows them once and forgets it. Plain values, no imports, so the
+// edge middleware can use them too.
+export const INVITE_COOKIE = "niche_invite"
+/** Long enough to cover confirming an email the next morning. */
+export const INVITE_COOKIE_MAX_AGE = 60 * 60 * 24 * 3
+
+/** A username as it may appear in an invite link, or null if it can't be one. */
+export function normalizeInviteUsername(raw: unknown): string | null {
+  if (typeof raw !== "string") return null
+  let value = raw
+  try { value = decodeURIComponent(raw) } catch { return null }
+  const username = value.trim().replace(/^@/, "").toLowerCase()
+  // Same rule as the profiles.username check constraint (migration 001).
+  return /^[a-z0-9_.]{2,30}$/.test(username) ? username : null
+}

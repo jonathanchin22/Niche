@@ -157,6 +157,11 @@ Together these make the web apps measurable, store-ready and noticeably stickier
   - Unreviewed cafés get their own pages, with a "first logged by" credit.
   - A map in each app's colours (MapLibre + OpenFreeMap, no API key).
   - A Claude classification job, switched on once its keys are added.
+- **Done: invite links** (Phase 1 item 3, first slice; see `docs/weekly-features.md`).
+  - `/i/<username>` in brew and boba: a public page with the inviter's top three, readable signed out.
+  - Joining from it follows the inviter after any sign-in method, and home says so.
+  - Share or copy your link from Friends, your profile and the welcome page.
+  - Not yet: the inviter's "priya joined from your link" moment (needs its own notification type), and auto-follow back.
 - **Waiting on the owner:**
   - PostHog, Sentry and support email keys in Vercel.
   - Leaked-password protection in the Supabase dashboard.
@@ -164,5 +169,5 @@ Together these make the web apps measurable, store-ready and noticeably stickier
   - A legal read of the privacy and terms drafts.
   - A Supabase staging branch (needs a paid plan).
 - **Next:**
-  - Phase 1 onboarding, invite links and camera-first logging.
+  - Phase 1 onboarding and camera-first logging; the inviter side of invite links.
   - Then Phase 2, the native app with push.

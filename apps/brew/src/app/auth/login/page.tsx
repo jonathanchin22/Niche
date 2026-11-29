@@ -1,9 +1,18 @@
 "use client"
 
 import { track } from "@niche/analytics"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient, signIn, signInWithOAuth, signUp } from "@niche/auth/client"
+import { INVITE_COOKIE, normalizeInviteUsername } from "@niche/shared-types"
+
+/** Who invited this visitor, if they came from an invite page (see /i/[username]/join). */
+function pendingInvite(): string | null {
+  const fromUrl = normalizeInviteUsername(new URLSearchParams(window.location.search).get("invite"))
+  if (fromUrl) return fromUrl
+  const cookie = document.cookie.split("; ").find(c => c.startsWith(`${INVITE_COOKIE}=`))
+  return normalizeInviteUsername(cookie?.slice(INVITE_COOKIE.length + 1))
+}
 
 type Mode = "login" | "signup"
 
@@ -17,6 +26,16 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [invitedBy, setInvitedBy] = useState<string | null>(null)
+
+  useEffect(() => { setInvitedBy(pendingInvite()) }, [])
+
+  // With an invite pending, home finishes it (the middleware follows the
+  // inviter), so go there with a full load rather than a client transition.
+  function goHome(path = "/") {
+    if (invitedBy && path === "/") window.location.assign("/")
+    else router.push(path)
+  }
 
   // After signing in, send people who haven't joined brew yet to the one-tap join screen.
   async function routeAfterAuth() {
@@ -29,7 +48,7 @@ export default function LoginPage() {
       .eq("user_id", user.id)
       .eq("app_id", "brew")
       .maybeSingle()
-    router.push(membership ? "/" : "/join")
+    goHome(membership ? "/" : "/join")
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -39,8 +58,8 @@ export default function LoginPage() {
     try {
       if (mode === "signup") {
         await signUp({ email, password, username, display_name: displayName, source_app_id: "brew" })
-        track("signed_up", { method: "email" })
-        router.push("/")
+        track("signed_up", { method: "email", invited: !!invitedBy })
+        goHome("/")
       } else {
         await signIn({ email, password })
         track("signed_in", { method: "email" })
@@ -72,6 +91,13 @@ export default function LoginPage() {
         <span className="t-display" style={{ fontStyle: "italic", fontSize: 76, lineHeight: 0.85 }}>brew.</span>
         <p className="t-hand" style={{ fontSize: 23, color: "var(--c-mid)" }}>every cup, remembered</p>
       </section>
+
+      {invitedBy && (
+        <p role="status" className="t-meta" style={{ margin: "18px 24px 0", padding: "10px 14px", fontSize: 13, lineHeight: 1.45, textAlign: "center", background: "var(--c-paper)", border: "1px solid var(--c-rule)", borderRadius: 2 }}>
+          <span className="t-label" style={{ display: "block", letterSpacing: "0.14em", marginBottom: 2 }}>invited by @{invitedBy}</span>
+          Sign in or create an account and you’ll follow them.
+        </p>
+      )}
 
       {!showEmail ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "26px 24px 0" }}>
