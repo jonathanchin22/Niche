@@ -30,6 +30,7 @@ export type AnalyticsEvent =
   | "user_blocked"
   | "content_reported"
   | "account_deleted"
+  | "palate_viewed"
 
 type Props = Record<string, string | number | boolean | null | undefined>
 
