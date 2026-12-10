@@ -58,8 +58,24 @@ export default function MapChooser({ name, start, pinOnly = false, onChoose, onC
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey) }
   }, [])
 
-  // Cafés for wherever the map is, as it settles.
-  const { places } = useViewPlaces(camera, me, !pinOnly)
+  // Cafés around where the map opens (so it can frame the nearest ones), then
+  // whatever is on screen as it settles.
+  const [nearby, setNearby] = useState<CatalogPlace[]>([])
+  useEffect(() => {
+    if (pinOnly || !origin || origin.zoom < 12) return
+    const ctrl = new AbortController()
+    fetch(`/api/places/near?lat=${origin.lat}&lng=${origin.lng}`, { signal: ctrl.signal })
+      .then(res => (res.ok ? res.json() : { places: [] }))
+      .then((body: { places: CatalogPlace[] }) => setNearby(body.places))
+      .catch(() => {}) // moved on, or offline: the map still works for dropping a pin
+    return () => ctrl.abort()
+  }, [origin, pinOnly])
+  const onScreen = useViewPlaces(camera, me, !pinOnly)
+  const places = useMemo(() => {
+    const byId = new Map(nearby.map(p => [p.id, p]))
+    for (const p of onScreen.places) byId.set(p.id, p)
+    return [...byId.values()]
+  }, [nearby, onScreen.places])
 
   const pins: MapPin[] = useMemo(() => places.map(p => ({
     id: p.id, name: p.name, lat: Number(p.lat), lng: Number(p.lng),
