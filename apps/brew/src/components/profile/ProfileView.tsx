@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { byPersonalRank, firstProgress, getFirstReviewCount, getFollowing, getSavedReviews, getUserReviews, getUserStats } from "@niche/database"
+import { byScore, firstProgress, getFirstReviewCount, getFollowing, getSavedReviews, getUserReviews, getUserStats } from "@niche/database"
 import FirstBadgeRow from "@/components/badges/FirstBadgeRow"
 import BackButton from "@/components/ui/BackButton"
 import { SleepyBean } from "@/components/ui/Doodles"
@@ -41,7 +41,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
           ? <EmptyState title="no cups yet" body={isOwn ? "Your first cup starts the grid." : `${profile.display_name} hasn't logged anything on brew yet.`} action={isOwn ? { href: "/log", label: "log a cup" } : undefined} />
           : <CupGrid reviews={reviews} />) },
     { key: "ranked", label: "ranked", panel: (reviews.length === 0
-          ? <EmptyState title="nothing ranked yet" body={isOwn ? "Log a few cups and compare them — your list builds itself." : `${profile.display_name} hasn't ranked anything yet.`} />
+          ? <EmptyState title="nothing ranked yet" body={isOwn ? "Log a few cups and score them — your list builds itself." : `${profile.display_name} hasn't ranked anything yet.`} />
           : <RankedList reviews={reviews} />) },
     ...(isOwn ? [{ key: "try" as const, label: "want to try", panel: (saved.length === 0
           ? <EmptyState title="nothing saved yet" body="Tap want to try on any friend's cup and it'll wait for you here." action={{ href: "/explore", label: "find something good" }} />
@@ -139,9 +139,9 @@ function CupGrid({ reviews }: { reviews: Cup[] }) {
   )
 }
 
-/** Their cups best first, by their own head-to-head comparisons (score breaks ties). */
+/** Their cups best first, by their own scores (the newer one first on a tie). */
 function RankedList({ reviews }: { reviews: Cup[] }) {
-  const ranked = [...reviews].sort(byPersonalRank)
+  const ranked = [...reviews].sort(byScore)
   return (
     <ol style={{ listStyle: "none", padding: "0 24px" }}>
       {ranked.map((r, i) => (

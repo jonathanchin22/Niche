@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom"
-import { addressAt, distanceMetres, geocodeArea, getCurrentPosition, type CatalogPlace, type LatLng } from "@niche/database"
+import { addressAt, geocodeArea, getCurrentPosition, type CatalogPlace, type LatLng } from "@niche/database"
 import CafeMap, { type MapCamera, type MapPin } from "./CafeMap"
+import { useViewPlaces } from "./useViewPlaces"
 
 /** What was chosen: a café already on the map, or a spot for a new one. */
 export type MapChoice =
@@ -29,12 +30,10 @@ export default function MapChooser({ name, start, pinOnly = false, onChoose, onC
   const [origin, setOrigin] = useState<MapCamera | null>(start ? { ...start, zoom: 15 } : null)
   const [mapKey, setMapKey] = useState(0)
   const [camera, setCamera] = useState<MapCamera | null>(null)
-  const [places, setPlaces] = useState<CatalogPlace[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState(name)
   const [jump, setJump] = useState("")
   const [status, setStatus] = useState<"idle" | "busy" | "not-found">("idle")
-  const loadedAt = useRef<{ at: LatLng; radius: number } | null>(null)
 
   // Start where you are, if we don't know yet.
   useEffect(() => {
@@ -59,34 +58,13 @@ export default function MapChooser({ name, start, pinOnly = false, onChoose, onC
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey) }
   }, [])
 
-  // Cafés for wherever the map is, once it's zoomed in enough to be useful.
-  useEffect(() => {
-    if (pinOnly) return
-    const view = camera ?? (origin && origin.zoom >= 12 ? { ...origin, radius: 2500 } : null)
-    if (!view || (view.radius ?? 0) > 8000) return
-    const last = loadedAt.current
-    // Already loaded around here (and not zoomed out much since).
-    if (last && distanceMetres(last.at, view) < last.radius * 0.4 && (view.radius ?? 0) < last.radius * 1.5) return
-    const ctrl = new AbortController()
-    const t = setTimeout(async () => {
-      const radius = Math.round(Math.min(Math.max(view.radius ?? 2500, 500), 8000))
-      try {
-        const res = await fetch(`/api/places/near?lat=${view.lat}&lng=${view.lng}&radius=${radius}`, { signal: ctrl.signal })
-        if (!res.ok) return
-        const data: { places: CatalogPlace[] } = await res.json()
-        loadedAt.current = { at: { lat: view.lat, lng: view.lng }, radius }
-        setPlaces(data.places.filter(p => Number(p.lat) !== 0 || Number(p.lng) !== 0))
-      } catch {
-        // Moved again, or offline: the map still works for dropping a pin.
-      }
-    }, 400)
-    return () => { clearTimeout(t); ctrl.abort() }
-  }, [camera, origin, pinOnly])
+  // Cafés for wherever the map is, as it settles.
+  const { places } = useViewPlaces(camera, me, !pinOnly)
 
-  const pins: MapPin[] = places.map(p => ({
+  const pins: MapPin[] = useMemo(() => places.map(p => ({
     id: p.id, name: p.name, lat: Number(p.lat), lng: Number(p.lng),
     score: p.review_count > 0 && p.avg_score != null ? Number(p.avg_score) : null, href: `/place/${p.id}`,
-  }))
+  })), [places])
   const selected = places.find(p => p.id === selectedId) ?? null
   const centre = camera ?? origin
 

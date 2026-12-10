@@ -1,0 +1,91 @@
+name: Import places
+
+# Fills the place catalog for a whole region from OpenStreetMap and Overture
+# Maps (scripts/places/import.mjs), then marks it seeded so the apps stop
+# asking Overpass about it on demand. Monthly, so new cafés and tea shops
+# appear and the region stays seeded (on-demand seeding resumes after 30
+# days). Skips cleanly until these repo secrets exist: SUPABASE_URL,
+# SUPABASE_SERVICE_ROLE_KEY. Run it by hand with "dry run" to see the counts
+# and the batches (uploaded as an artifact) before anything is written.
+
+on:
+  schedule:
+    - cron: "43 7 1 * *" # monthly, on the 1st
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "Region to import"
+        type: choice
+        options: [socal, oc]
+        default: socal
+      dry_run:
+        description: "Fetch and classify only; write nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: import-places
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      REGION: ${{ inputs.region || 'socal' }}
+      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -z "$DRY_RUN" ] && { [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; }; then
+            echo "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY aren't set; skipping." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.skip != '1'
+      - uses: pnpm/action-setup@v3
+        if: steps.secrets.outputs.skip != '1'
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.skip != '1'
+        with:
+          node-version: 20
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        if: steps.secrets.outputs.skip != '1'
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: steps.secrets.outputs.skip != '1'
+        run: |
+          pnpm install --frozen-lockfile
+          pip install duckdb
+
+      - name: Test the import rules
+        if: steps.secrets.outputs.skip != '1'
+        run: node --test scripts/places/*.test.mjs
+
+      - name: Export from Overture Maps
+        if: steps.secrets.outputs.skip != '1'
+        run: |
+          python3 scripts/overture/export.py --release latest \
+            --bbox="$(node scripts/places/import.mjs --region "$REGION" --print-box)" \
+            --names "$(node scripts/places/import.mjs --print-boba-names)" \
+            --out overture.json
+
+      - name: Import
+        if: steps.secrets.outputs.skip != '1'
+        run: node scripts/places/import.mjs --region "$REGION" --overture overture.json --out places-out ${DRY_RUN:+--dry-run}
+
+      - name: Keep the batches
+        if: always() && steps.secrets.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: places-${{ env.REGION }}
+          path: places-out
+          retention-days: 14
