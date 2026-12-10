@@ -42,7 +42,7 @@ test("logging a cup takes a verdict, then an exact score, and ranks it by score"
   await page.getByRole("button", { name: "at home", exact: true }).click()
   // No score yet: nothing is saved at a made-up default.
   await page.getByRole("button", { name: "log this cup" }).click()
-  await expect(page.getByRole("alert")).toHaveText(/How was it\?/)
+  await expect(page.getByRole("alert").filter({ hasText: /How was it\?/ })).toBeVisible()
 
   await page.getByRole("button", { name: "loved it" }).click()
   await expect(page.getByRole("button", { name: "loved it" })).toHaveAttribute("aria-pressed", "true")
