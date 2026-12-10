@@ -6,7 +6,7 @@ const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 
 /**
  * Scoring a drink in two taps: how it was (loved it / it was fine / not for
- * me), which presets a score, then the exact number, 1–10 with halves.
+ * me), which presets a score, then the exact number: tap 1–10, and ½ to add a half.
  * Uses the app's `.pill` buttons and colours.
  */
 export default function ScorePicker({ value, onChange, idPrefix = "score" }: {
@@ -32,7 +32,7 @@ export default function ScorePicker({ value, onChange, idPrefix = "score" }: {
           <div role="group" aria-label="Exact score" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>
             {NUMBERS.map(n => (
               <button key={n} type="button" className="pill" aria-pressed={whole === n} aria-label={`${n} out of 10`}
-                onClick={() => onChange(composeScore(n, half))} style={{ justifyContent: "center", minHeight: 40, fontVariantNumeric: "tabular-nums" }}>
+                onClick={() => onChange(composeScore(n, false))} style={{ justifyContent: "center", minHeight: 40, fontVariantNumeric: "tabular-nums" }}>
                 {n}
               </button>
             ))}
