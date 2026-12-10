@@ -6,7 +6,7 @@
 // scripts/classify-places.mjs can later refine it with a model.
 
 import type { AppId } from "@niche/shared-types"
-import { BOBA_NAMES, overpassQuery, type LatLng, type NearbyKind } from "./nearby"
+import { BOBA_NAMES, distanceMetres, overpassQuery, type LatLng, type NearbyKind } from "./nearby"
 
 type SupabaseClient = any // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -40,7 +40,7 @@ export interface CatalogPlace {
 }
 
 const COFFEE_CHAINS = /^(starbucks|peet'?s|dunkin|tim hortons|costa|caribou|dutch bros|the coffee bean|coffee bean & tea leaf|pret|mcdonald'?s|mccaf[eé]|panera|biggby|scooter'?s|second cup|gloria jean'?s|krispy kreme|philz|blue bottle|la colombe|joe & the juice|black rifle|7 brew|human bean|ziggi'?s|paris baguette|85°c|tous les jours|java city|capital one caf|nordstrom|corner bakery|einstein bros|seattle'?s best|tully'?s)/i
-const BOBA_CHAINS = /^(gong ?cha|chatime|kung ?fu tea|sharetea|coco (fresh|bubble|tea)|lollicup|tastea|omomo|bambu|macu|ding tea|bober tea|tiger ?sugar|7 ?leaves|happy ?lemon|boba guys|yi ?fang|the alley|heytea|chagee|xing ?fu tang|presotea|machi machi|tp ?tea|wushiland|ten ren|quickly|lollicup|boba time|it'?s boba time|sunright|teaspoon|feng cha|molly ?tea|kung fu tea)/i
+export const BOBA_CHAINS = /^(gong ?cha|chatime|kung ?fu tea|sharetea|coco (fresh|bubble|tea)|lollicup|tastea|omomo|bambu|macu|ding tea|bober tea|tiger ?sugar|7 ?leaves|happy ?lemon|boba guys|yi ?fang|the alley|heytea|chagee|xing ?fu tang|presotea|machi machi|tp ?tea|wushiland|ten ren|quickly|lollicup|boba time|it'?s boba time|sunright|teaspoon|feng cha|molly ?tea|kung fu tea)/i
 const SPECIALTY_HINTS = /roast|espresso|brew bar|coffee bar|coffee co|coffee lab|coffee works|single origin|pour ?over/i
 // Dessert, juice and bowl shops that OSM often tags as cafés. A coffee word in the name overrides this.
 const NOT_COFFEE_NAMES = /funnel cake|gelato|creamistry|ice cream|smoothie|juice\b|juicery|nutrition|superfood|a[cç]a[ií]|\bbowls?\b|protein|\bch[eè] |macaron|cr[eê]pe|tea room/i
@@ -121,7 +121,8 @@ export async function fetchOverpassElements(
   return null
 }
 
-function toImportRow(niche: NearbyKind, el: OsmElement) {
+/** An OpenStreetMap feature as import_osm_places() takes it, classified; null without a name or position. */
+export function toImportRow(niche: NearbyKind, el: OsmElement) {
   const t = el.tags ?? {}
   const lat = el.lat ?? el.center?.lat
   const lng = el.lon ?? el.center?.lon
@@ -147,6 +148,99 @@ function toImportRow(niche: NearbyKind, el: OsmElement) {
 const RESEED_AFTER_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
+ * Seed the ~2.2 km cell around a point from OpenStreetMap, unless it was
+ * seeded (on demand, or by the bulk import) in the last month. Best-effort:
+ * false when nothing was fetched.
+ */
+async function seedCell(
+  supabase: SupabaseClient,
+  { app_id, niche, at, overpassEndpoints }: { app_id: AppId; niche: NearbyKind; at: LatLng; overpassEndpoints?: string[] }
+): Promise<boolean> {
+  const cell = cellFor(at)
+  const { data: area } = await supabase
+    .from("seeded_areas")
+    .select("seeded_at")
+    .eq("app_id", app_id)
+    .eq("cell", cell)
+    .maybeSingle()
+  if (area && Date.now() - new Date(area.seeded_at).getTime() <= RESEED_AFTER_MS) return false
+
+  const elements = await fetchOverpassElements(niche, at, niche === "cafe" ? 1_500 : 3_000, { endpoints: overpassEndpoints })
+  if (!elements) return false
+  const seen = new Set<string>()
+  const rows = elements
+    .map(el => toImportRow(niche, el))
+    .filter((r): r is NonNullable<ReturnType<typeof toImportRow>> => !!r && !seen.has(r.osm_id) && !!seen.add(r.osm_id))
+  for (let i = 0; i === 0 || i < rows.length; i += 150) {
+    const { error } = await supabase.rpc("import_osm_places", { p_app_id: app_id, p_cell: cell, p_places: rows.slice(i, i + 150) })
+    if (error) break
+  }
+  return true
+}
+
+/** A longitude/latitude box: what the map is showing. */
+export interface Bounds { west: number; south: number; east: number; north: number }
+
+/** Boxes wider than this (about a metro area) aren't seeded on demand. */
+const SEED_MAX_SPAN_DEG = 0.06
+
+/** Up to this many places come back for one view. */
+export const PLACES_IN_VIEW_LIMIT = 300
+
+/**
+ * The places on screen. Reviewed places come first; when a view holds more
+ * than `limit`, the rest are an evenly spread sample and `total` says how
+ * many there are. A small view of an area nobody has seeded yet (outside the
+ * bulk-imported regions) seeds its centre cell from OpenStreetMap first.
+ * Distances are measured from `from` when given, else from the view's centre.
+ */
+export async function getPlacesInBounds(
+  supabase: SupabaseClient,
+  { app_id, niche, bounds, from, limit = PLACES_IN_VIEW_LIMIT, overpassEndpoints }:
+    { app_id: AppId; niche: NearbyKind; bounds: Bounds; from?: LatLng | null; limit?: number; overpassEndpoints?: string[] }
+): Promise<{ places: CatalogPlace[]; total: number; seeded: boolean }> {
+  const centre = { lat: (bounds.south + bounds.north) / 2, lng: (bounds.west + bounds.east) / 2 }
+  const small = bounds.north - bounds.south <= SEED_MAX_SPAN_DEG && bounds.east - bounds.west <= SEED_MAX_SPAN_DEG
+  const seeded = small ? await seedCell(supabase, { app_id, niche, at: centre, overpassEndpoints }) : false
+
+  const { data, error } = await supabase.rpc("places_in_bbox", {
+    p_app_id: app_id, p_west: bounds.west, p_south: bounds.south, p_east: bounds.east, p_north: bounds.north, p_limit: limit,
+  })
+  if (error) throw error
+  const rows: any[] = data ?? []
+  const origin = from ?? centre
+  return {
+    seeded,
+    total: rows.length > 0 ? Number(rows[0].total_in_view) : 0,
+    places: rows.map((p): CatalogPlace => ({
+      id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", lat: p.lat, lng: p.lng,
+      google_place_id: p.google_place_id, cover_image_url: p.cover_image_url,
+      avg_score: p.avg_score == null ? null : Number(p.avg_score),
+      review_count: Number(p.review_count ?? 0),
+      kind: p.kind, descriptors: p.descriptors ?? [],
+      distance_m: distanceMetres(origin, p),
+    })),
+  }
+}
+
+/** Parse "lat,lng"; null unless it's a real coordinate. */
+export function parseLatLng(raw: string | null): LatLng | null {
+  const parts = (raw ?? "").split(",").map(Number)
+  if (parts.length !== 2 || parts.some(n => !Number.isFinite(n))) return null
+  const [lat, lng] = parts as [number, number]
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
+}
+
+/** Parse "west,south,east,north" (as the map sends it); null unless it's a sane box. */
+export function parseBounds(raw: string | null): Bounds | null {
+  const parts = (raw ?? "").split(",").map(Number)
+  if (parts.length !== 4 || parts.some(n => !Number.isFinite(n))) return null
+  const [west, south, east, north] = parts as [number, number, number, number]
+  if (south < -90 || north > 90 || west < -180 || east > 180 || south >= north || west >= east) return null
+  return { west, south, east, north }
+}
+
+/**
  * Relevant places near a point, nearest first — reviewed or not. Seeds the
  * surrounding cell from OpenStreetMap on first visit (or monthly). Seeding is
  * best-effort: if Overpass is down, it lists what the database already has.
@@ -156,29 +250,7 @@ export async function getNearbyCatalog(
   { app_id, niche, at, radius = 2500, limit = 60, overpassEndpoints }:
     { app_id: AppId; niche: NearbyKind; at: LatLng; radius?: number; limit?: number; overpassEndpoints?: string[] }
 ): Promise<{ places: CatalogPlace[]; seeded: boolean }> {
-  const cell = cellFor(at)
-  const { data: area } = await supabase
-    .from("seeded_areas")
-    .select("seeded_at")
-    .eq("app_id", app_id)
-    .eq("cell", cell)
-    .maybeSingle()
-
-  let seeded = false
-  if (!area || Date.now() - new Date(area.seeded_at).getTime() > RESEED_AFTER_MS) {
-    const elements = await fetchOverpassElements(niche, at, niche === "cafe" ? 1_500 : 3_000, { endpoints: overpassEndpoints })
-    if (elements) {
-      const seen = new Set<string>()
-      const rows = elements
-        .map(el => toImportRow(niche, el))
-        .filter((r): r is NonNullable<ReturnType<typeof toImportRow>> => !!r && !seen.has(r.osm_id) && !!seen.add(r.osm_id))
-      for (let i = 0; i === 0 || i < rows.length; i += 150) {
-        const { error } = await supabase.rpc("import_osm_places", { p_app_id: app_id, p_cell: cell, p_places: rows.slice(i, i + 150) })
-        if (error) break
-      }
-      seeded = true
-    }
-  }
+  const seeded = await seedCell(supabase, { app_id, niche, at, overpassEndpoints })
 
   const { data, error } = await supabase.rpc("places_near", {
     p_app_id: app_id, p_lat: at.lat, p_lng: at.lng, p_radius_m: radius, p_limit: limit,

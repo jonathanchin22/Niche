@@ -14,7 +14,7 @@ Decisions from the user:
 - **One app with niche "rooms",** only if it stays personal and uncongested.
 
 Apps that retain well in this space each have one sharp loop:
-- **Beli:** head-to-head ranking builds your personal list.
+- **Beli:** a quick verdict, then a score, builds your personal list.
 - **Letterboxd:** a diary plus yearly stats and lists.
 - **Strava:** kudos, segments and weekly recaps.
 - **Untappd:** check-ins at a venue, badges and venue leaderboards.
@@ -62,9 +62,7 @@ Niche's version:
    - The café is auto-picked from location. The existing `findNearbyPlaces` in `packages/database/src/nearby.ts` supplies the list; this adds choosing one automatically.
    - Drink autocomplete from the café's past logs.
    - Score, then save.
-5. **Pairwise ranking (Beli's core mechanic).** After scoring, ask "better or worse than your Phin cortado?" two or three times.
-   - This produces a personal ranked list per drink type, which is addictive and gives far better data than a raw 0–10.
-   - Store it as `rank_position` or an Elo-style rating per user and category in a new migration. The 0–10 score stays visible.
+5. ~~**Pairwise ranking (Beli's core mechanic).**~~ Shipped, then replaced: the "which was better?" questions felt like a survey. Logging now asks how it was (loved it / it was fine / not for me), which presets a score, and you tap the exact number (1–10, halves). Your ranked list is your scores.
 
 ## Phase 2: Native app plus push, the retention engine (4–6 weeks)
 1. **Expo (React Native) in the monorepo** as `apps/mobile`.

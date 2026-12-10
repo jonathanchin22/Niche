@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
-import { firstProgress, getFirstLog, getFirstReviewCount, getPersonalRankPosition, getReviewDetail } from "@niche/database"
+import { firstProgress, getFirstLog, getFirstReviewCount, getRankPosition, getReviewDetail } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import { DrinkDoodle } from "@/components/ui/Doodles"
 import { Avatar, Score } from "@/components/ui/Primitives"
@@ -21,7 +21,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
   const isOwn = r.user_id === user.id
   const atPlace = !!r.place && !isHomePlace(r.place)
   const [rank, firstLog] = await Promise.all([
-    getPersonalRankPosition(supabase, { review_id: r.id, user_id: r.user_id, app_id: APP_ID }).catch(() => null),
+    getRankPosition(supabase, { review_id: r.id, user_id: r.user_id, app_id: APP_ID }).catch(() => null),
     atPlace ? getFirstLog(supabase, r.place!.id).catch(() => null) : Promise.resolve(null),
   ])
   // This cup was the first one logged at its café.

@@ -14,6 +14,7 @@
     "@niche/auth": "workspace:*",
     "@niche/database": "workspace:*",
     "@niche/shared-types": "workspace:*",
+    "@niche/ui": "workspace:*",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.117.0",
     "date-fns": "^3.6.0",

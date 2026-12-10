@@ -35,24 +35,30 @@ test("home shows friends' cups first and the community under its own heading", a
   await expect(community.getByText("Gibraltar")).toBeVisible()
 })
 
-test("logging a cup asks which was better and slots it into the ranking", async ({ page, context }) => {
+test("logging a cup takes a verdict, then an exact score, and ranks it by score", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto("/log")
   await page.fill("#drink", "Gibraltar")
   await page.getByRole("button", { name: "at home", exact: true }).click()
+  // No score yet: nothing is saved at a made-up default.
+  await page.getByRole("button", { name: "log this cup" }).click()
+  await expect(page.getByRole("alert").filter({ hasText: /How was it\?/ })).toBeVisible()
+
+  await page.getByRole("button", { name: "loved it" }).click()
+  await expect(page.getByRole("button", { name: "loved it" })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "9 out of 10" }).click()
+  await page.getByRole("button", { name: "+ ½" }).click()
   await page.getByRole("button", { name: "log this cup" }).click()
 
-  await expect(page.getByRole("heading", { name: "which was better?" })).toBeVisible()
-  // Maya's ladder is 9.2, 8.5, 7.8. Better than the first rival shown, worse than the next.
-  await page.getByRole("button", { name: /^this one/ }).click()
-  if (await page.getByRole("heading", { name: "which was better?" }).isVisible()) {
-    await page.getByRole("button", { name: /^your #/ }).click()
-  }
+  // Maya's other cups are 9.2, 8.5 and 7.8, so a 9.5 is her favourite.
   await expect(page).toHaveURL(/\/review\//)
+  await expect(page.getByText("which was better?")).toHaveCount(0)
   await expect(page.getByText(/of your 4 cups/)).toBeVisible()
+  await expect(page.getByText("#1", { exact: true })).toBeVisible()
 
   await page.goto("/profile?tab=ranked")
   await expect(page.locator("ol li")).toHaveCount(4)
+  await expect(page.locator("ol li").first()).toContainText("Gibraltar")
 })
 
 test("cheers persist", async ({ page, context }) => {
@@ -156,9 +162,8 @@ test.describe("you're at <café>", () => {
     await expect(page.getByText("looks like you’re here")).toBeVisible()
 
     await page.fill("#drink", "Cortado")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    const skip = page.getByRole("button", { name: "skip for now" })
-    await skip.click()
     await expect(page).toHaveURL(/\/review\//)
     await expect(page.getByRole("link", { name: /Sightglass/ })).toBeVisible()
   })
@@ -270,7 +275,7 @@ test.describe("explore: every café, reviewed or not", () => {
     await expect.poll(async () => (await gap()) / before, { timeout: 5000 }).toBeCloseTo(2, 1)
   })
 
-  test("'search this area' loads cafés for wherever the map is, and 'back to near you' returns", async ({ page, context }) => {
+  test("the map loads the cafés on screen as you pan and zoom", async ({ page, context }) => {
     await context.route(/tiles\.openfreemap\.org/, route => route.fulfill({
       contentType: "application/json", headers: { "access-control-allow-origin": "*" },
       body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#f7f3ee" } }] }),
@@ -280,21 +285,16 @@ test.describe("explore: every café, reviewed or not", () => {
     await page.getByRole("button", { name: "map", exact: true }).click()
     const map = page.getByRole("region", { name: "Map of cafés near you" })
     await expect(map.getByRole("button", { name: /^Sightglass, / })).toBeVisible()
-    const searchHere = page.getByRole("button", { name: "search this area" })
-    await expect(searchHere).toHaveCount(0)
+    // Nothing to press: moving the map is enough.
+    await expect(page.getByRole("button", { name: "search this area" })).toHaveCount(0)
 
+    const request = page.waitForRequest(r => r.url().includes("/api/places/bbox?bounds="))
     await map.getByRole("button", { name: "Zoom out" }).click()
-    await expect(searchHere).toBeVisible()
-    const request = page.waitForRequest(r => r.url().includes("/api/places/near") && r.url().includes("radius="))
-    await searchHere.click()
     await request
-    await expect(page.getByText("Showing cafés around the map area")).toBeVisible()
-    await expect(searchHere).toHaveCount(0)
     await expect(map.getByRole("button", { name: /^Sightglass, / })).toBeVisible()
 
-    await page.getByRole("button", { name: "back to near you" }).click()
-    await expect(page.getByText("Showing cafés around the map area")).toHaveCount(0)
-    await expect(page.getByRole("region", { name: "Map of cafés near you" }).getByRole("button", { name: /^Sightglass, / })).toBeVisible()
+    await map.getByRole("button", { name: "Back to where you are" }).click()
+    await expect(map.getByRole("button", { name: /^Sightglass, / })).toBeVisible()
   })
 
   test("an area is seeded once, then served from the database", async ({ page, context, request }) => {
@@ -322,8 +322,8 @@ test.describe("explore: every café, reviewed or not", () => {
     await page.getByRole("link", { name: "log the first cup" }).click()
     await expect(page.locator("#cafe")).toHaveValue("Four Barrel Coffee")
     await page.fill("#drink", "Pour over")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    await page.getByRole("button", { name: "skip for now" }).click()
     await expect(page).toHaveURL(/\/review\//)
     await expect(page.getByText("first cup ever logged here")).toBeVisible()
     await expect(page.getByText(/You've been first at 2 cafés · pioneer badge · 1 more for scout/)).toBeVisible()
@@ -348,8 +348,8 @@ test.describe("explore: every café, reviewed or not", () => {
     await page.getByRole("button", { name: "＋ add “Redshift Coffee Roasters” · I’m here now" }).click()
     await expect(page.getByText(/new café · pinned where you are/)).toBeVisible()
     await page.fill("#drink", "Cortado")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    await page.getByRole("button", { name: "skip for now" }).click()
     await expect(page.getByText("first cup ever logged here")).toBeVisible()
 
     await page.getByRole("link", { name: /Redshift Coffee Roasters/ }).click()
@@ -372,8 +372,8 @@ test.describe("explore: every café, reviewed or not", () => {
     await page.getByRole("button", { name: "add it without a location" }).click()
     await expect(page.getByText(/new café · no location yet/)).toBeVisible()
     await page.fill("#drink", "Drip")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    await page.getByRole("button", { name: "skip for now" }).click()
 
     await page.getByRole("link", { name: /Tiny Window Coffee/ }).click()
     await expect(page.getByText("not on the map yet")).toBeVisible()
@@ -420,8 +420,8 @@ test.describe("explore: every café, reviewed or not", () => {
     await chooser.getByRole("button", { name: "＋ add “Hidden Gem Coffee” here" }).click()
     await expect(page.getByText("new café · pinned on the map at 55 Pin Street")).toBeVisible()
     await page.fill("#drink", "Macchiato")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    await page.getByRole("button", { name: "skip for now" }).click()
     await expect(page.getByText("first cup ever logged here")).toBeVisible()
 
     await page.getByRole("link", { name: /Hidden Gem Coffee/ }).click()
@@ -447,8 +447,8 @@ test.describe("explore: every café, reviewed or not", () => {
     await page.fill("#cafe", "Somewhere Else Coffee")
     await page.getByRole("button", { name: "add it without a location" }).click()
     await page.fill("#drink", "Latte")
+    await page.getByRole("button", { name: "it was fine" }).click()
     await page.getByRole("button", { name: "log this cup" }).click()
-    await page.getByRole("button", { name: "skip for now" }).click()
 
     await page.getByRole("link", { name: /Somewhere Else Coffee/ }).click()
     await expect(page.getByText("not on the map yet")).toBeVisible()

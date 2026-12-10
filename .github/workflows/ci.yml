@@ -32,6 +32,11 @@ jobs:
       - name: Typecheck all packages
         run: pnpm typecheck
 
+      - name: Unit tests
+        run: |
+          pnpm test
+          node --test scripts/places/*.test.mjs
+
       - name: Lint all packages
         run: pnpm lint
 

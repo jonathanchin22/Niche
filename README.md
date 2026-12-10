@@ -101,13 +101,17 @@ Production is up to date through `013` (applied September 2026). Recent ones:
 - `010_security_and_performance.sql`: drops the publicly readable `profiles.email`, limits photo
   uploads to your own folder, locks down trigger functions, and speeds up RLS and indexes.
 - `011_safety_accounts_and_ranking.sql`: block and report, in-app account deletion, and personal
-  rankings (`reviews.personal_rank`) for "which was better?".
+  rankings (`reviews.personal_rank`, from the old "which was better?" step; rankings are by score
+  now and the column is no longer written).
 - `012_place_catalog.sql`: a catalog of real places: area seeding from OpenStreetMap
   (`import_osm_places`, `seeded_areas`), `places_near()`, and place kind/descriptors/relevance.
 - `013_first_reviews.sql`: `first_review_count()`, how many places someone was the
   first to review (for the "be the first" tab and its badges).
 - `014_overture_places.sql`: `import_overture_places()` for bulk-importing a region from
   Overture Maps (operators only), skipping places already in the catalog.
+- `015_places_in_view.sql`: `places_in_bbox()`, the places on the map's screen;
+  `import_places()` (OpenStreetMap or Overture rows) and `mark_region_seeded()` for the
+  regional import (operators only).
 
 ### Place catalog and classification
 
@@ -116,11 +120,20 @@ calls `/api/places/near`, which imports that ~2 km cell from OpenStreetMap (Over
 rule-based classification (`packages/database/src/catalog.ts`); after that it's served from the
 database. `OVERPASS_URL` overrides the Overpass endpoint.
 
-OpenStreetMap misses many cafés, so a region can also be bulk-imported from
-[Overture Maps](https://overturemaps.org) (open data from Meta, Microsoft, Foursquare and
-others): `scripts/overture/export.py` pulls a county's coffee and bubble tea places,
-`scripts/overture/prepare.mjs` classifies them with the same rules and writes batches, and
-`import_overture_places()` adds the ones not already on the map. Orange County is imported.
+The map (`packages/ui/src/map`, shared by both apps) draws its own base map from
+OpenFreeMap's vector tiles in each app's colours, loads the places on screen as you pan and zoom
+(`/api/places/bbox` → `places_in_bbox()`), and folds unreviewed places that would overlap into
+numbered groups; every pin and group is a button.
+
+Southern California (Los Angeles, Orange County, the Inland Empire and San Diego) is imported
+whole, from OpenStreetMap and [Overture Maps](https://overturemaps.org) (open data from Meta,
+Microsoft, Foursquare and others), by `.github/workflows/import-places.yml`: monthly, or by hand
+with a region and "dry run". `scripts/overture/export.py` pulls Overture's coffee and bubble tea
+places (bubble tea by name too, whatever the category), `scripts/places/import.mjs` fetches
+OpenStreetMap tile by tile, classifies both with the app's own rules, sends them to
+`import_places()` (OpenStreetMap first; a café both list is kept once) and marks the region's
+cells seeded, so the apps stop asking Overpass there. It needs the repo secrets `SUPABASE_URL`
+and `SUPABASE_SERVICE_ROLE_KEY` and skips without them.
 
 `scripts/classify-places.mjs` refines those rules with Claude: relevance, kind, descriptors. It
 runs daily from `.github/workflows/classify-places.yml` once these repo secrets exist:
