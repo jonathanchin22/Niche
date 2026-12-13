@@ -13,6 +13,7 @@ export type AnalyticsEvent =
   | "signed_in"
   | "niche_joined"
   | "cup_logged"
+  | "order_reused"
   | "cafe_autodetected"
   | "cafe_autodetect_rejected"
   | "cafe_added"
