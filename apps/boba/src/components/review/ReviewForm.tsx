@@ -1,17 +1,19 @@
 "use client"
 
 import { track } from "@niche/analytics"
-import { useRef, useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
-import { createReview, getRankLadder, upsertPlace } from "@niche/database"
+import { createReview, getPlaceOrders, getRankLadder, upsertPlace } from "@niche/database"
 import type { Review } from "@niche/shared-types"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes } from "@niche/shared-types"
 import { BobaCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
 import RankStep, { type NewCup } from "./RankStep"
+import OrderAgain from "./OrderAgain"
 import { APP_ID, HOME_PLACE_ID, ICE_LEVELS, SUGAR_LEVELS, TOPPINGS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
+import { filterByTyped, ordersAtShop, sameName, type OrderSuggestion } from "@/lib/orders"
 
 const TASTING_NOTES = ["creamy", "chewy", "fruity", "floral", "rich", "light", "not too sweet", "refreshing"] as const
 
@@ -37,18 +39,24 @@ async function compressImage(file: File, maxWidth = 1400): Promise<Blob> {
 
 export interface RecentPlace extends PickedPlace { id: string }
 
-export default function ReviewForm({ userId, recentPlaces, initialPlace, initialName }: {
+export type PastOrder = OrderSuggestion<RecentPlace>
+
+export default function ReviewForm({ userId, recentPlaces, pastOrders = [], initialPlace, initialName, initialDrink }: {
   userId: string
   recentPlaces: RecentPlace[]
+  /** Their recent distinct orders, newest first, with where they had them. */
+  pastOrders?: PastOrder[]
   initialPlace?: RecentPlace | null
   /** A café name to start with (from "add it" in Explore search). */
   initialName?: string
+  /** A drink to start with (from a shop's "what to order"). */
+  initialDrink?: string
 }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
-  const [drink, setDrink] = useState("")
+  const [drink, setDrink] = useState(initialDrink ?? "")
   const [shopQuery, setShopQuery] = useState(initialPlace?.name ?? initialName ?? "")
   const [place, setPlace] = useState<PickedPlace | null>(initialPlace ?? null)
   const [atHome, setAtHome] = useState(false)
@@ -62,6 +70,59 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const [saving, startSaving] = useTransition()
   const openedAt = useRef(Date.now())
   const [ranking, setRanking] = useState<{ cup: NewCup; ladder: Review[] } | null>(null)
+  // "Order it again": the order last tapped, and what's ordered at the picked shop.
+  const [applied, setApplied] = useState<PastOrder | null>(null)
+  const [shopOrders, setShopOrders] = useState<{ forKey: string; list: PastOrder[] } | null>(null)
+
+  const pickedPlace = !atHome && place && place.name === shopQuery.trim() ? place : null
+  const pickedId = (pickedPlace as Partial<RecentPlace> | null)?.id ?? null
+  const placeKey = pickedPlace ? pickedId ?? pickedPlace.google_place_id ?? `name:${pickedPlace.name.toLowerCase()}` : null
+
+  useEffect(() => {
+    if (!pickedPlace || !placeKey || shopOrders?.forKey === placeKey) return
+    if (!pickedId && !pickedPlace.google_place_id) return
+    let cancelled = false
+    getPlaceOrders(createClient(), { app_id: APP_ID, place_id: pickedId, google_place_id: pickedPlace.google_place_id })
+      .then(rows => { if (!cancelled) setShopOrders({ forKey: placeKey, list: ordersAtShop(rows, userId) }) })
+      // Not worth interrupting a log over: their own orders here still show.
+      .catch(() => {})
+    return () => { cancelled = true }
+    // Refetch only when the shop changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeKey])
+
+  const atThisShop = (o: PastOrder) => {
+    if (!pickedPlace || !o.where || o.where === "home") return false
+    return (!!pickedId && o.where.id === pickedId)
+      || (!!pickedPlace.google_place_id && o.where.google_place_id === pickedPlace.google_place_id)
+      || sameName(o.where.name, pickedPlace.name)
+  }
+  const withoutWhere = (o: PastOrder): PastOrder => ({ ...o, where: undefined })
+  const orderMode = atHome ? "home" : pickedPlace ? "shop" : shopQuery.trim() ? null : "any"
+  const orderList: PastOrder[] =
+    orderMode === "shop"
+      ? shopOrders?.forKey === placeKey ? shopOrders.list : pastOrders.filter(atThisShop).slice(0, 3).map(withoutWhere)
+      : orderMode === "home"
+        ? pastOrders.filter(o => o.where === "home").slice(0, 4).map(withoutWhere)
+        : orderMode === "any" ? pastOrders.slice(0, 6) : []
+  const suggestions = filterByTyped(orderList, drink)
+  const orderHeading = orderMode === "shop" && pickedPlace ? (suggestions.some(o => o.source === "yours") ? `your usual at ${pickedPlace.name}?` : `what people get at ${pickedPlace.name}`) : orderMode === "home" ? "the usual, at home?" : "order it again?"
+  // A card reads as chosen while the form still holds exactly that order.
+  const matchesForm = (o: PastOrder) => sameName(o.drink, drink) && o.sugar === sugar && o.ice === ice
+    && o.toppings.length === toppings.length && o.toppings.every(t => toppings.includes(t))
+  const reusedOrder = applied && matchesForm(applied) ? applied : null
+
+  const applyOrder = (o: PastOrder) => {
+    setDrink(o.drink)
+    setSugar(o.sugar)
+    setIce(o.ice)
+    setToppings(o.toppings)
+    setApplied(o)
+    setError(null)
+    if (o.where === "home") { setPlace(null); setAtHome(true) }
+    else if (o.where) pickPlace(o.where)
+    track("order_reused", { source: o.source, mode: orderMode ?? "any", sips: o.count })
+  }
 
   const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -139,6 +200,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           at_home: atHome,
           picked_place: !!chosen.google_place_id && !atHome,
           seconds_to_log: Math.round((Date.now() - openedAt.current) / 1000),
+          reused_order: reusedOrder?.source ?? null,
         })
 
         // Slot it into their own ranking with a few "which was better?" questions.
@@ -206,6 +268,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <label htmlFor="drink" className="t-label">what</label>
           <input id="drink" value={drink} onChange={e => setDrink(e.target.value)} placeholder="brown sugar milk tea" autoComplete="off"
             className="line-input" style={{ height: 56, fontFamily: "var(--font-display)", fontSize: 32 }} />
+          <OrderAgain heading={orderHeading} suggestions={suggestions} isChosen={matchesForm} onPick={applyOrder} />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10, position: "relative" }}>

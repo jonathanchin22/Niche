@@ -117,14 +117,18 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
 
       {menu.length > 0 && (
         <section style={{ padding: "34px 24px 0" }}>
-          <h2 className="t-section" style={{ marginBottom: 6 }}>what to order</h2>
+          <h2 className="t-section" style={{ marginBottom: 2 }}>what to order</h2>
+          <p className="t-meta" style={{ fontSize: 12, marginBottom: 4 }}>had one? tap it to log yours.</p>
           {menu.map(m => (
-            <div key={m.name} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "14px 0", borderBottom: "1px solid var(--c-rule)" }}>
+            <Link key={m.name} href={`/log?place=${place.id}&drink=${encodeURIComponent(m.name)}`}
+              aria-label={`${m.name}: ${m.cups} ${m.cups === 1 ? "sip" : "sips"}, ${formatScore(m.avg)} average. Log yours`}
+              style={{ display: "flex", alignItems: "baseline", gap: 12, minHeight: 44, padding: "14px 0", borderBottom: "1px solid var(--c-rule)" }}>
               <span className="t-title" style={{ fontSize: 22 }}>{m.name}</span>
               <span aria-hidden="true" style={{ flexGrow: 1, borderBottom: "1px dotted var(--c-rule)", transform: "translateY(-4px)" }} />
               <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{m.cups} {m.cups === 1 ? "sip" : "sips"}</span>
               <span className="t-score" style={{ fontSize: 22, width: 40, textAlign: "right" }}>{formatScore(m.avg)}</span>
-            </div>
+              <span aria-hidden="true" style={{ alignSelf: "center", color: "var(--c-jade)", display: "inline-flex" }}><PlusIcon size={12} /></span>
+            </Link>
           ))}
         </section>
       )}
