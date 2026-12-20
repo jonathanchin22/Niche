@@ -499,8 +499,10 @@ test.describe("palate", () => {
     await page.getByRole("link", { name: /your palate/ }).click()
     await expect(page).toHaveURL(/\/palate$/)
     await expect(page.getByRole("heading", { name: "what you taste" })).toBeVisible()
-    // seed.sql tags maya's cups: nutty twice, bright and fruity on her 9.2 pour over.
-    await expect(page.getByText("Nutty and bright — happiest with a pour over.")).toBeVisible()
+    // seed.sql tags maya's cups: nutty on two, bright and fruity on one. Earlier
+    // tests log more cups for her (untagged), so only the opening is stable.
+    await expect(page.getByText(/^Nutty\b.* — happiest with an? /)).toBeVisible()
+    await expect(page.getByText("2 cups · avg").first()).toBeVisible()
     await expect(page.getByRole("heading", { name: "notes you reach for" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "how you score" })).toBeVisible()
     // Her friends' cups are all at cafés she's already been to.
@@ -517,9 +519,11 @@ test.describe("palate", () => {
 
   test("a friend's palate is readable from their profile", async ({ page, context }) => {
     await signInAs(context, "maya")
-    await page.goto("/profile/sam/palate")
-    // Sam has one cup: not enough to read yet, and no "log a cup" prompt for someone else.
+    await page.goto("/profile/priya/palate")
+    // Priya has two cups: not enough to read yet, and no "log a cup" prompt for someone else.
+    await expect(page.getByRole("heading", { name: "Priya’s palate" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "still steeping" })).toBeVisible()
+    await expect(page.getByText("Priya needs a few more cups")).toBeVisible()
     await expect(page.getByRole("link", { name: "log a cup" })).toHaveCount(0)
   })
 })
