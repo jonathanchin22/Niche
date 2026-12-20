@@ -35,3 +35,8 @@ insert into reviews (id, app_id, user_id, place_id, score, item_name, category, 
 on conflict (id) do nothing;
 
 update reviews set personal_rank = score where personal_rank is null;
+
+-- Tasting notes on maya's cups, for her palate.
+update reviews set tags = '{bright,fruity}' where id = '20000000-0000-0000-0000-000000000001';
+update reviews set tags = '{nutty,silky}'   where id = '20000000-0000-0000-0000-000000000002';
+update reviews set tags = '{nutty}'         where id = '20000000-0000-0000-0000-000000000003';

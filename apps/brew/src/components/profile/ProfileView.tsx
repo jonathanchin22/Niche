@@ -6,6 +6,7 @@ import BackButton from "@/components/ui/BackButton"
 import { SleepyBean } from "@/components/ui/Doodles"
 import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/brew"
+import { readPalate } from "@/lib/palate"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
 import ProfileTabs, { type ProfileTab } from "./ProfileTabs"
@@ -34,7 +35,9 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
   ])
   const firstsProgress = firstProgress(firsts)
   const reviews = reviewsPage.data.map(i => i.review).filter(Boolean) as Cup[]
-
+  const palate = readPalate(reviews)
+  const palateHref = isOwn ? "/palate" : `/profile/${profile.username}/palate`
+  const palateWords = [...new Set([...palate.notes.slice(0, 2).map(n => n.note), ...(palate.drink ? [palate.drink.drink] : [])])]
 
   const tabs: { key: ProfileTab; label: string; panel: ReactNode }[] = [
     { key: "cups", label: "cups", panel: (reviews.length === 0
@@ -101,6 +104,16 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
         <h1 style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, marginTop: 12 }}>{profile.display_name}</h1>
         {stats.top_category && <p className="t-meta" style={{ fontSize: 13 }}>{stats.top_category} loyalist</p>}
         {profile.bio && <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>{profile.bio}</p>}
+
+        {(palate.ready || (isOwn && reviews.length > 0)) && (
+          <Link href={palateHref} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, minHeight: 44, marginTop: 4 }}>
+            <span className="t-label" style={{ marginRight: 2 }}>{isOwn ? "your palate" : "their palate"}</span>
+            {palate.ready
+              ? palateWords.map(w => <span key={w} className="tag">{w}</span>)
+              : <span className="t-meta" style={{ fontSize: 12 }}>{palate.toReady} more {palate.toReady === 1 ? "cup" : "cups"} to read it</span>}
+            <span aria-hidden="true" style={{ color: "var(--c-mid)" }}>→</span>
+          </Link>
+        )}
 
         {(firsts > 0 || isOwn) && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>

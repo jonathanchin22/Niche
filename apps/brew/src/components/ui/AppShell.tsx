@@ -22,6 +22,7 @@ const NAV = [
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/"
   if (href === "/explore") return pathname.startsWith("/explore") || pathname.startsWith("/place")
+  if (href === "/profile") return pathname.startsWith("/profile") || pathname.startsWith("/palate")
   return pathname.startsWith(href)
 }
 
