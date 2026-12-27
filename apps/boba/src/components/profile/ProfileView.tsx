@@ -6,6 +6,7 @@ import BackButton from "@/components/ui/BackButton"
 import { SleepyPearl } from "@/components/ui/Doodles"
 import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, iceLabel, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/boba"
+import { readSweetSpot } from "@/lib/sweetSpot"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
 import ProfileTabs, { type ProfileTab } from "./ProfileTabs"
@@ -36,6 +37,8 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
   const reviews = reviewsPage.data.map(i => i.review).filter(Boolean) as Cup[]
 
   const usual = usualOrder(reviews)
+  const spot = readSweetSpot(reviews)
+  const spotHref = isOwn ? "/sweet-spot" : `/profile/${profile.username}/sweet-spot`
 
   const tabs: { key: ProfileTab; label: string; panel: ReactNode }[] = [
     { key: "cups", label: "sips", panel: (reviews.length === 0
@@ -102,11 +105,21 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
         <h1 style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, marginTop: 12 }}>{profile.display_name}</h1>
         {stats.top_category && <p className="t-meta" style={{ fontSize: 13 }}>{stats.top_category} loyalist</p>}
         {profile.bio && <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>{profile.bio}</p>}
-        {usual && (
-          <p style={{ marginTop: 8, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-            <span className="t-label" style={{ marginRight: 2 }}>{isOwn ? "your usual" : "their usual"}</span>
-            {usual.map(u => <span key={u} className="taste">{u}</span>)}
-          </p>
+        {/* Their usual order, and the way into their sweet spot. */}
+        {(usual || (isOwn && reviews.length > 0)) && (
+          <Link
+            href={spotHref}
+            aria-label={`${isOwn ? "Your" : `${profile.display_name}’s`} sweet spot${usual ? `: usually ${usual.join(", ")}` : ""}`}
+            style={{ marginTop: 6, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minHeight: 44 }}
+          >
+            <span className="t-label" style={{ marginRight: 2 }}>{usual ? (isOwn ? "your usual" : "their usual") : "your sweet spot"}</span>
+            {usual?.map(u => <span key={u} className="taste">{u}</span>)}
+            {!spot.ready && isOwn && (
+              <span className="t-meta" style={{ fontSize: 12 }}>{spot.toReady} more {spot.toReady === 1 ? "sip" : "sips"} to find {usual ? "your sweet spot" : "it"}</span>
+            )}
+            {spot.ready && usual && <span className="t-meta" style={{ fontSize: 12, textDecoration: "underline", textUnderlineOffset: 3 }}>sweet spot</span>}
+            <span aria-hidden="true" style={{ color: "var(--c-mid)" }}>→</span>
+          </Link>
         )}
 
         {(firsts > 0 || isOwn) && (
