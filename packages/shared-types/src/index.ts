@@ -166,18 +166,6 @@ export type BobaPearlTexture =
 
 export type BobaTeaBase = "real tea" | "powdery" | "artificial"
 
-export type BobaTopping =
-  | "classic boba"
-  | "tiger pearls"
-  | "popping boba"
-  | "lychee jelly"
-  | "grass jelly"
-  | "pudding"
-  | "red bean"
-  | "aloe vera"
-  | "coconut jelly"
-  | "no topping"
-
 export interface BobaTasteAttributes {
   drink_type: BobaDrinkType
   sugar_level: BobaSugarLevel

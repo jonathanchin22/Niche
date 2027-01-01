@@ -1,4 +1,5 @@
 import { formatDistanceToNowStrict } from "date-fns"
+import { shownToppings } from "./toppings"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes, Place, Review, User } from "@niche/shared-types"
 
 export const APP_ID = "boba" as const
@@ -8,10 +9,6 @@ export const HOME_PLACE_ID = "boba_home"
 
 export const SUGAR_LEVELS: BobaSugarLevel[] = [0, 25, 50, 75, 100]
 export const ICE_LEVELS: BobaIceLevel[] = ["no ice", "less", "regular", "extra"]
-export const TOPPINGS = [
-  "classic boba", "tiger pearls", "popping boba", "lychee jelly", "grass jelly",
-  "pudding", "red bean", "cheese foam", "no topping",
-] as const
 
 export function isHomePlace(place: { google_place_id?: string | null } | null | undefined) {
   return place?.google_place_id === HOME_PLACE_ID
@@ -38,8 +35,7 @@ export function tasteChips(review: { taste_attributes?: Partial<BobaTasteAttribu
   const ta = review.taste_attributes
   if (ta?.sugar_level != null) chips.push(`${ta.sugar_level}% sugar`)
   if (ta?.ice_level) chips.push(iceLabel(ta.ice_level))
-  for (const t of review.toppings ?? []) if (t !== "no topping") chips.push(t)
-  return chips
+  return [...chips, ...shownToppings(review.toppings)]
 }
 
 /** Drink family from the name — stored as category and taste_attributes.drink_type. */

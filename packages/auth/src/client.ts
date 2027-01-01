@@ -34,13 +34,15 @@ export async function signUp({
   username,
   display_name,
   source_app_id,
+  emailRedirectTo,
 }: {
   email: string
   password: string
   username: string
   display_name: string
   source_app_id: AppId
-}) {
+  emailRedirectTo: string
+}): Promise<{ needsEmailConfirmation: boolean }> {
   const supabase = createClient()
   // Must match the profiles.username check constraint (^[a-z0-9_.]+$), otherwise
   // the handle_new_user trigger fails and Supabase reports "Database error saving new user".
@@ -53,6 +55,7 @@ export async function signUp({
     email,
     password,
     options: {
+      emailRedirectTo,
       data: {
         username: normalizedUsername,
         display_name: display_name.trim() || normalizedUsername,
@@ -62,7 +65,24 @@ export async function signUp({
   })
 
   if (error) throw error
-  return data
+  // No session means Supabase is waiting for the link in the email.
+  return { needsEmailConfirmation: !!data?.user && !data.session }
+}
+
+// ─── Is Google sign-in switched on in Supabase? ─────────────────────────────
+export async function isGoogleEnabled(): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key) return false
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+    if (!res.ok) return false
+    const settings: { external?: { google?: boolean } } = await res.json()
+    return settings.external?.google === true
+  } catch (e) {
+    console.warn("couldn't read auth settings:", e)
+    return false
+  }
 }
 
 // ─── Sign in ──────────────────────────────────────────────────────────────────

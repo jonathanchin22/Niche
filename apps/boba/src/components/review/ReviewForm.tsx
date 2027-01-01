@@ -10,8 +10,10 @@ import type { Review } from "@niche/shared-types"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes } from "@niche/shared-types"
 import { BobaCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
+import ToppingPicker from "./ToppingPicker"
+import { useShopMenu } from "./useShopMenu"
 import RankStep, { type NewCup } from "./RankStep"
-import { APP_ID, HOME_PLACE_ID, ICE_LEVELS, SUGAR_LEVELS, TOPPINGS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
+import { APP_ID, HOME_PLACE_ID, ICE_LEVELS, SUGAR_LEVELS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
 
 const TASTING_NOTES = ["creamy", "chewy", "fruity", "floral", "rich", "light", "not too sweet", "refreshing"] as const
 
@@ -72,11 +74,12 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   }
 
   const pickPlace = (p: PickedPlace) => { setAtHome(false); setPlace(p); setShopQuery(p.name) }
-  const toggle = (list: string[], set: (v: string[]) => void, v: string) => {
-    if (v === "no topping") { set(list.includes(v) ? [] : [v]); return }
-    const without = list.filter(x => x !== "no topping")
-    set(without.includes(v) ? without.filter(x => x !== v) : [...without, v])
-  }
+  const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t])
+
+  const shop = atHome ? null : place
+  const menu = useShopMenu(shop)
+  const needle = drink.trim().toLowerCase()
+  const drinkIdeas = menu.drinks.filter(d => d.toLowerCase() !== needle && d.toLowerCase().includes(needle))
 
   const submit = () => {
     if (!drink.trim()) { setError("What did you order?"); return }
@@ -206,6 +209,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <label htmlFor="drink" className="t-label">what</label>
           <input id="drink" value={drink} onChange={e => setDrink(e.target.value)} placeholder="brown sugar milk tea" autoComplete="off"
             className="line-input" style={{ height: 56, fontFamily: "var(--font-display)", fontSize: 32 }} />
+          {drinkIdeas.length > 0 && (
+            <div role="group" aria-label={`Logged at ${shop?.name}`} style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 8 }}>
+              {drinkIdeas.map(d => <button key={d} type="button" className="pill" onClick={() => setDrink(d)}>{d}</button>)}
+            </div>
+          )}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10, position: "relative" }}>
@@ -258,20 +266,13 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </div>
         </fieldset>
 
-        <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-          <legend className="t-label" style={{ marginBottom: 10 }}>toppings</legend>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {TOPPINGS.map(t => (
-              <button key={t} type="button" className="pill" aria-pressed={toppings.includes(t)} onClick={() => toggle(toppings, setToppings, t)}>{t}</button>
-            ))}
-          </div>
-        </fieldset>
+        <ToppingPicker shopName={shop?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
           <legend className="t-label" style={{ marginBottom: 10 }}>tasted</legend>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {TASTING_NOTES.map(t => (
-              <button key={t} type="button" className="pill" aria-pressed={tags.includes(t)} onClick={() => toggle(tags, setTags, t)}>{t}</button>
+              <button key={t} type="button" className="pill" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>
             ))}
           </div>
         </fieldset>
