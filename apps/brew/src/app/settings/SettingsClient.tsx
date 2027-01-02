@@ -35,7 +35,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       await unblockUser(createClient(), { blocker_id: userId, blocked_id: person.id })
       setBlocked(list => list.filter(p => p.id !== person.id))
     } catch {
-      setError(`Couldn't unblock @${person.username} — try again.`)
+      setError(`Couldn't unblock @${person.username}. Try again.`)
     }
   })
 
@@ -58,7 +58,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       router.replace("/auth/login")
       router.refresh()
     } catch {
-      setError("Couldn't delete your account — try again, or email us and we'll do it.")
+      setError("Couldn't delete your account. Try again, or email us and we'll do it.")
     }
   })
 

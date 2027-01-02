@@ -27,7 +27,7 @@ export default function AppShell({ children, nav = true, full = false }: { child
 
   return (
     <div style={{ background: "var(--c-bg)", minHeight: "100svh", maxWidth: 430, margin: "0 auto", position: "relative" }}>
-      <main style={{ paddingBottom: nav && !full ? 110 : 0 }}>{children}</main>
+      <main className={full ? undefined : "page-in"} style={{ paddingBottom: nav && !full ? 110 : 0 }}>{children}</main>
 
       {nav && (
         <nav aria-label="Main" style={{
@@ -38,7 +38,7 @@ export default function AppShell({ children, nav = true, full = false }: { child
           {NAV.map(({ href, key, label }) => {
             if (key === "log") {
               return (
-                <Link key={key} href={href} aria-label={label} style={{
+                <Link key={key} href={href} aria-label={label} className="nav-item" style={{
                   width: 48, height: 48, borderRadius: 24, margin: "0 6px", background: "var(--c-ink)",
                   display: "flex", alignItems: "center", justifyContent: "center",
                 }}>
@@ -50,7 +50,7 @@ export default function AppShell({ children, nav = true, full = false }: { child
             }
             const active = isActive(pathname, href)
             return (
-              <Link key={key} href={href} aria-current={active ? "page" : undefined} style={{
+              <Link key={key} href={href} aria-current={active ? "page" : undefined} className="nav-item" style={{
                 width: 62, height: 50, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontSize: 12, fontWeight: 500,
                 color: active ? "var(--c-ink)" : "var(--c-subtle)",
               }}>

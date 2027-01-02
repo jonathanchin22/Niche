@@ -1,18 +1,47 @@
 {
-  "name": "Niche Brew",
-  "short_name": "Niche Brew",
-  "description": "Your brew world — every cup, remembered.",
+  "name": "brew. Every cup, remembered",
+  "short_name": "brew.",
+  "description": "Log, rate and find great coffee with your friends.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f3ee",
-  "theme_color": "#8b5e3c",
   "orientation": "portrait",
+  "background_color": "#f7f3ee",
+  "theme_color": "#f7f3ee",
+  "lang": "en",
+  "categories": [
+    "food",
+    "social"
+  ],
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log a drink",
+      "url": "/log",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

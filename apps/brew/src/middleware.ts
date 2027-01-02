@@ -1,11 +1,14 @@
 import { createServerClient } from "@supabase/ssr"
+import { loginPath, safeNext } from "@niche/auth/paths"
 import { NextResponse, type NextRequest } from "next/server"
 
-/** The map home and the cafés on it: anyone can look around before joining. */
+const PUBLIC_ROUTES = ["/auth/", "/api/image/", "/join", "/privacy", "/terms", "/credits"]
+
+/** The map home and the shops on it: anyone can look around before joining. */
 const OPEN_TO_ALL = ["/", "/api/places/bbox"]
 
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  let response = NextResponse.next({ request })
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -15,9 +18,9 @@ export async function middleware(request: NextRequest) {
         getAll() { return request.cookies.getAll() },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request })
+          response = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            response.cookies.set(name, value, options)
           )
         },
       },
@@ -28,23 +31,19 @@ export async function middleware(request: NextRequest) {
   // locally against the project's signing keys — no Auth server round trip.
   const { data } = await supabase.auth.getClaims()
   const user = data?.claims?.sub ? data.claims : null
+  const pathname = request.nextUrl.pathname
 
-  const isAuthRoute = request.nextUrl.pathname.startsWith("/auth")
-  const isPublicRoute = isAuthRoute || [...OPEN_TO_ALL, "/privacy", "/terms", "/credits"].includes(request.nextUrl.pathname)
-
-  if (!user && !isPublicRoute) {
-    const url = request.nextUrl.clone()
-    url.pathname = "/auth/login"
-    return NextResponse.redirect(url)
+  // Not logged in: sign in first, then carry on to where they were headed.
+  if (!user && !OPEN_TO_ALL.includes(pathname) && !PUBLIC_ROUTES.some((r) => pathname.startsWith(r))) {
+    return NextResponse.redirect(new URL(loginPath(pathname + request.nextUrl.search), request.url))
   }
 
-  if (user && request.nextUrl.pathname === "/auth/login") {
-    const url = request.nextUrl.clone()
-    url.pathname = "/"
-    return NextResponse.redirect(url)
+  // Already signed in: no need for the sign-in page.
+  if (user && pathname === "/auth/login") {
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url))
   }
 
-  return supabaseResponse
+  return response
 }
 
 export const config = {

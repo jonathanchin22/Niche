@@ -123,6 +123,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
           </div>
         )}
 
+        {isOwn && <Link href="/profile/edit" className="btn btn-secondary btn-sm" style={{ width: "100%", marginTop: 14 }}>edit profile</Link>}
         {!isOwn && !isBlocked && <div style={{ marginTop: 12 }}><FollowButton viewerId={viewerId} targetId={profile.id} initialFollowing={!!isFollowing} /></div>}
         {!isOwn && isBlocked && (
           <p className="t-meta" style={{ marginTop: 12 }}>

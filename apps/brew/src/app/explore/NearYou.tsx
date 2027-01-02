@@ -130,7 +130,7 @@ export default function NearYou({ here, status, places, firsts }: {
       {status === "no-location" && (
         <p className="t-meta" style={{ padding: "0 24px", lineHeight: 1.5 }}>Turn on location to see every café around you, including ones nobody has logged yet.</p>
       )}
-      {status === "error" && <p className="t-meta" style={{ padding: "0 24px" }}>Couldn’t load cafés near you — try again in a bit.</p>}
+      {status === "error" && <p className="t-meta" style={{ padding: "0 24px" }}>Couldn’t load cafés near you. Try again in a bit.</p>}
       {status === "ready" && list.length === 0 && (
         <p className="t-meta" style={{ padding: "0 24px" }}>
           {tab === "first" ? "Every café around here has been logged. Try the map further out." : "No cafés found around here yet."}

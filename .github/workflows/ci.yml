@@ -105,8 +105,8 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:54399/rest/v1/profiles?limit=1 >/dev/null && break; sleep 1; done
           curl -sf localhost:54399/rest/v1/profiles?limit=1 >/dev/null || { cat "$RUNNER_TEMP"/*.log; exit 1; }
 
-      - name: Build brew against the stand-in
-        run: pnpm turbo build --filter=@niche/brew
+      - name: Build both apps against the stand-in
+        run: pnpm turbo build --filter=@niche/brew --filter=@niche/boba
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://localhost:54399
           NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e

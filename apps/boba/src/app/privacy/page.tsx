@@ -1,6 +1,6 @@
 import { LegalPage, Section } from "@/components/legal/LegalPage"
 
-export const metadata = { title: "Privacy — boba!" }
+export const metadata = { title: "privacy" }
 
 export default function PrivacyPage() {
   return (

@@ -37,7 +37,7 @@ export default function FollowButton({ targetId, initialFollowing, size = "md" }
       onClick={toggle}
       disabled={busy}
       aria-pressed={following}
-      className={`btn btn-sm ${following ? "btn-secondary" : "btn-primary"}`}
+      className={`btn btn-sm ${following ? "btn-on" : "btn-primary"}`}
       style={size === "sm" ? { minWidth: 96 } : { minWidth: 120 }}
     >
       {following ? "following" : "follow"}

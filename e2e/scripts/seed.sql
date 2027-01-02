@@ -45,3 +45,22 @@ update reviews set personal_rank = score where personal_rank is null;
 
 -- Jonah's word is enough to say a place has closed.
 insert into place_checkers (user_id) values ('00000000-0000-0000-0000-000000000004') on conflict do nothing;
+
+-- boba: everyone's a member, with a few shops and drinks.
+insert into app_memberships (user_id, app_id) select id, 'boba' from profiles where username <> 'newbie' on conflict do nothing;
+insert into places (id, app_id, name, address, city, state, country, lat, lng, google_place_id, kind) values
+  ('30000000-0000-0000-0000-000000000001', 'boba', 'Pearl Street Tea', '10 Mint St', 'San Francisco', 'CA', 'US', 37.7800, -122.4100, 'osm_node_7001', 'casual'),
+  ('30000000-0000-0000-0000-000000000002', 'boba', 'Plentea', '341 Kearny St', 'San Francisco', 'CA', 'US', 37.7750, -122.4040, 'osm_node_7002', 'casual')
+on conflict (id) do nothing;
+insert into reviews (id, app_id, user_id, place_id, score, item_name, category, note, tags, toppings, created_at) values
+  ('40000000-0000-0000-0000-000000000001', 'boba', '00000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 9, 'Matcha latte', 'matcha', 'the good kind of grassy', '{}', '{boba}', now() - interval '2 days'),
+  ('40000000-0000-0000-0000-000000000011', 'boba', '00000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002', 8.5, 'Hojicha milk tea', 'milk tea', null, '{}', '{}', now() - interval '5 hours')
+on conflict (id) do nothing;
+update reviews set personal_rank = score where personal_rank is null;
+
+-- A photo from before they went to storage (migration 018): one see-through pixel.
+insert into inline_images (id, user_id, mime, data) values
+  ('50000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='),
+  ('50000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'image/svg+xml', 'PHN2Zy8+')
+on conflict (id) do nothing;
+update profiles set avatar_url = '/api/image/50000000-0000-0000-0000-000000000001' where username = 'priya';

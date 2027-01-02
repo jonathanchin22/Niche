@@ -55,12 +55,13 @@ input::placeholder, textarea::placeholder { color: var(--c-subtle); }
   height: 52px; padding: 0 22px; border-radius: 26px;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 15px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--c-ink);
-  transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 .btn-primary   { background: var(--c-jade); border-color: var(--c-jade); color: #fff; }
 .btn-primary:active { background: var(--c-jade-dark); }
 .btn-secondary { background: transparent; color: var(--c-ink); }
 .btn-secondary:active { background: var(--c-tint); }
+/* Something you've switched on: on your list, following. Quieter than the one thing to do next. */
+.btn-on { background: var(--c-jade-soft); border-color: var(--c-jade); color: var(--c-jade-dark); }
 .btn-sm { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; }
 .btn:disabled { opacity: 0.4; cursor: default; }
 
@@ -87,7 +88,7 @@ input::placeholder, textarea::placeholder { color: var(--c-subtle); }
 
 .line-input {
   width: 100%; padding: 0; background: transparent; border: none; border-bottom: 1px solid var(--c-rule);
-  color: var(--c-ink); border-radius: 0;
+  color: var(--c-ink); border-radius: 0; font-family: var(--font-ui);
 }
 .line-input:focus { outline: none; border-bottom-color: var(--c-jade); }
 

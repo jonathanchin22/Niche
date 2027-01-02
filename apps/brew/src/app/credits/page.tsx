@@ -1,6 +1,6 @@
 import { LegalPage, Section } from "@/components/legal/LegalPage"
 
-export const metadata = { title: "Map & place data — brew." }
+export const metadata = { title: "map data" }
 
 /** Attribution the map and place data licences ask for (the map itself shows a small ⓘ). */
 export default function CreditsPage() {

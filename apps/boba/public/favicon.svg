@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <circle cx="50" cy="50" r="45" fill="#7C3AED"/>
-  <text x="50" y="65" font-family="Arial, sans-serif" font-size="50" font-weight="bold" text-anchor="middle" fill="white">☕</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2d6a4f"/><g transform="translate(56.3 73.0) scale(3.328)"><g stroke="#fcfbf7" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M35 37 L43 104 Q60 109.5 77 104 L85 37"/><path d="M31 37.5 L89 36.5"/><path d="M35 37 Q60 18 85 37"/><path d="M66 4 L60 30"/><path d="M40 62 Q60 67 81 61"/></g><g fill="#fcfbf7"><circle cx="49" cy="92" r="5.6"/><circle cx="62" cy="96" r="5.6"/><circle cx="74" cy="91" r="5.6"/><circle cx="55" cy="80" r="5.6"/><circle cx="69" cy="80" r="5.6"/></g></g></svg>
