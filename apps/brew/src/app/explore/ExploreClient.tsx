@@ -9,6 +9,7 @@ import {
   type CatalogPlace, type FoundPlace, type LatLng, type LovedPlace,
 } from "@niche/database"
 import type { Place } from "@niche/shared-types"
+import { Photo } from "@niche/ui/feel"
 import { PageTitle, SearchField, SectionHeading } from "@/components/ui/Primitives"
 import { SleepyBean } from "@/components/ui/Doodles"
 import { APP_ID, formatScore, isHomePlace } from "@/lib/brew"
@@ -32,7 +33,7 @@ function friendsLine(friends: string[]) {
 // Cafés without a photo get their initial set large, not a doodle (doodles stay one per screen).
 function PlacePhoto({ photo, name, height }: { photo: string | null; name: string; height: number }) {
   return photo
-    ? <img src={photo} alt="" loading="lazy" className="photo" style={{ height }} />
+    ? <Photo src={photo} alt="" sizes={height > 200 ? "(max-width: 430px) 100vw, 430px" : "190px"} className="photo" style={{ height }} />
     : (
       <span aria-hidden="true" className="t-display" style={{
         height, display: "flex", alignItems: "center", justifyContent: "center", fontStyle: "italic",

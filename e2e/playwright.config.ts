@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// Brew against a local stand-in for Supabase (Postgres + PostgREST + fake auth,
+// Brew (and a smaller set for boba) against a local stand-in for Supabase (Postgres + PostgREST + fake auth,
 // see scripts/). Start those first; CI does it in .github/workflows/ci.yml.
 const PORT = Number(process.env.E2E_APP_PORT ?? 3100)
+export const BOBA_PORT = Number(process.env.E2E_BOBA_PORT ?? 3200)
 
 export default defineConfig({
   testDir: "tests",
@@ -19,12 +20,12 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : undefined,
   },
-  webServer: {
-    command: `pnpm --filter @niche/brew exec next start -p ${PORT}`,
-    url: `http://localhost:${PORT}/auth/login`,
+  webServer: [["brew", PORT], ["boba", BOBA_PORT]].map(([app, port]) => ({
+    command: `pnpm --filter @niche/${app} exec next start -p ${port}`,
+    url: `http://localhost:${port}/auth/login`,
     reuseExistingServer: !process.env.CI,
     // Server-side area seeding reads cafés from the fake server's fixture.
     env: { OVERPASS_URL: process.env.OVERPASS_URL ?? "http://localhost:54399/overpass" },
     timeout: 120_000,
-  },
+  })),
 })

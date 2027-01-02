@@ -57,7 +57,7 @@ export default function PinPlaceButton({ name }: { name: string }) {
         </button>
       </div>
       {state === "no-location" && <span className="t-meta" style={{ fontSize: 12 }}>Turn on location to pin it here — or choose it on the map.</span>}
-      {state === "error" && <span className="t-meta" style={{ fontSize: 12 }}>Couldn’t save that — try again.</span>}
+      {state === "error" && <span className="t-meta" style={{ fontSize: 12 }}>Couldn’t save that. Try again.</span>}
       {choosing && (
         <MapChooser name={name} start={null} pinOnly onClose={() => setChoosing(false)}
           onChoose={c => c.kind === "spot" ? save(c, "map") : undefined} />

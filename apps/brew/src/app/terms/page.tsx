@@ -1,6 +1,6 @@
 import { LegalPage, Section } from "@/components/legal/LegalPage"
 
-export const metadata = { title: "Terms — brew." }
+export const metadata = { title: "terms" }
 
 export default function TermsPage() {
   return (

@@ -9,10 +9,6 @@
   --c-mid:       #6b5c4a;  /* Bean — meta, notes */
   --c-subtle:    #7d6858;  /* Husk — labels, inactive icons (4.7:1) */
   --c-rule:      #ddd4c2;  /* Filter — hairlines */
-  /* Legacy accent, still used by the edit-profile screen */
-  --c-accent:    #1c1410;
-  --c-accent-bg: #f0ead8;
-  --c-gold:      #1c1410;
 
   --font-hand:    var(--nf-hand), cursive;
   --font-display: var(--nf-display), Georgia, serif;
@@ -62,12 +58,13 @@ textarea::placeholder {
   height: 52px; padding: 0 22px; border-radius: 26px;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 15px; font-weight: 500; cursor: pointer; border: 1px solid var(--c-ink);
-  transition: background 0.15s, color 0.15s, opacity 0.15s;
 }
 .btn-primary   { background: var(--c-ink); color: var(--c-bg); }
 .btn-primary:active { background: #3a2c22; }
 .btn-secondary { background: transparent; color: var(--c-ink); }
 .btn-secondary:active { background: var(--c-tint); }
+/* Something you've switched on: on your list, following. Quieter than the one thing to do next. */
+.btn-on { background: var(--c-tint); color: var(--c-ink); }
 .btn-sm { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; }
 .btn:disabled { opacity: 0.4; cursor: default; }
 
@@ -117,6 +114,6 @@ textarea::placeholder {
 
 .line-input {
   width: 100%; padding: 0; background: transparent; border: none; border-bottom: 1px solid var(--c-rule);
-  color: var(--c-ink); border-radius: 0;
+  color: var(--c-ink); border-radius: 0; font-family: var(--font-ui);
 }
 .line-input:focus { outline: none; border-bottom-color: var(--c-ink); }

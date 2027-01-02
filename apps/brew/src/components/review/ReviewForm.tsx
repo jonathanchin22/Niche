@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
+import { useDraft } from "@niche/ui/feel"
 import { ScorePicker } from "@niche/ui/score"
 import { createReview, upsertPlace } from "@niche/database"
 import { SteamingCup } from "@/components/ui/Doodles"
@@ -64,9 +65,29 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const [score, setScore] = useState<number | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [note, setNote] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [error, setErrorText] = useState<{ text: string; at: string | null } | null>(null)
+  /** Says what's missing and takes you to it. */
+  const setError = (text: string | null, at: string | null = null) => {
+    setErrorText(text ? { text, at } : null)
+    const field = at ? document.getElementById(at) : null
+    field?.scrollIntoView({ block: "center", behavior: "smooth" })
+    field?.focus({ preventScroll: true })
+  }
   const [saving, startSaving] = useTransition()
   const openedAt = useRef(Date.now())
+
+  // Left half-way? It's still here when you come back (not the photo: browsers won't keep it).
+  const started = !!drink.trim() || !!note.trim() || score != null
+  const draft = useDraft<{ drink: string; note: string; score: number | null; tags: string[]; where: string; place: PickedPlace | null; atHome: boolean }>("brew:draft", started ? { drink, note, score, tags, atHome, where: cafe, place } : null, kept => {
+    setDrink(kept.drink); setNote(kept.note); setScore(kept.score); setTags(kept.tags); setAtHome(kept.atHome)
+    // Coming from a café's page, that café wins.
+    if (!initialPlace && !initialName) { setCafe(kept.where); setPlace(kept.place) }
+  })
+  const startOver = () => {
+    draft.dismiss()
+    setDrink(""); setNote(""); setScore(null); setTags([]); setAtHome(false)
+    if (!initialPlace) { setCafe(""); setPlace(null) }
+  }
 
   const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -79,9 +100,9 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const toggleTag = (t: string) => setTags(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
 
   const submit = () => {
-    if (!drink.trim()) { setError("What did you drink?"); return }
-    if (!atHome && !cafe.trim()) { setError("Where was it — pick a café or “at home”."); return }
-    if (score == null) { setError("How was it? Tap loved it, it was fine or not for me."); return }
+    if (!drink.trim()) { setError("What did you drink?", "drink"); return }
+    if (!atHome && !cafe.trim()) { setError("Where was it? Pick a café, or “at home”.", "cafe"); return }
+    if (score == null) { setError("How was it? Tap loved it, it was fine or not for me.", "how"); return }
     setError(null)
 
     startSaving(async () => {
@@ -93,7 +114,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           const path = `brew/${userId}/${Date.now()}.jpg`
           const blob = await compressImage(photoFile)
           const { error: uploadError } = await supabase.storage.from("review-images").upload(path, blob, { contentType: "image/jpeg" })
-          if (uploadError) throw new Error("Your photo didn't upload — try again, or log it without one.")
+          if (uploadError) throw new Error("Your photo didn’t upload. Try again, or log it without one.")
           imageUrls = [supabase.storage.from("review-images").getPublicUrl(path).data.publicUrl]
         }
 
@@ -133,10 +154,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           seconds_to_log: Math.round((Date.now() - openedAt.current) / 1000),
         })
 
-        router.replace(`/review/${review.id}`)
+        draft.clear()
+        router.replace(`/review/${review.id}?logged=1`)
         router.refresh()
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong — try again.")
+        setError(e instanceof Error ? e.message : "Something went wrong. Try again.")
       }
     })
   }
@@ -150,6 +172,13 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         <span className="t-label" style={{ textAlign: "center", letterSpacing: "0.16em" }}>a new cup</span>
       </header>
 
+      {draft.restored && (
+        <p className="t-meta rise" style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
+          picked up where you left off ·
+          <button type="button" onClick={startOver} style={{ minHeight: 32, padding: 0, background: "none", border: "none", color: "inherit", fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>start over</button>
+        </p>
+      )}
+
       <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="sr-only" id="photo" />
       <div style={{ position: "relative", margin: "8px 12px 0" }}>
         {photoPreview ? (
@@ -162,12 +191,14 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </>
         ) : (
           <label htmlFor="photo" style={{
-            height: 260, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10,
-            background: "var(--c-paper)", border: "1px dashed var(--c-rule)", borderRadius: 2, cursor: "pointer",
+            height: 112, display: "flex", alignItems: "center", gap: 18, padding: "0 24px",
+            background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 2, cursor: "pointer",
           }}>
-            <SteamingCup size={96} />
-            <span style={{ fontSize: 14, fontWeight: 500 }}>add a photo</span>
-            <span className="t-meta" style={{ fontSize: 12 }}>optional, but it makes the page</span>
+            <SteamingCup size={72} />
+            <span style={{ display: "grid", gap: 3 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>add a photo</span>
+              <span className="t-meta">optional, but it makes the page</span>
+            </span>
           </label>
         )}
       </div>
@@ -177,6 +208,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <label htmlFor="drink" className="t-label">what</label>
           <input id="drink" value={drink} onChange={e => setDrink(e.target.value)} placeholder="flat white" autoComplete="off"
             className="line-input" style={{ height: 56, fontFamily: "var(--font-display)", fontWeight: 300, fontSize: 38 }} />
+          {error?.at === "drink" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -188,6 +220,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
               onQueryChange={q => { setCafe(q); if (place && q !== place.name) setPlace(null) }}
               onPick={p => { setAtHome(false); setPlace(p); setCafe(p.name) }} />
           )}
+          {error?.at === "cafe" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
           <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
             <button type="button" className="pill" aria-pressed={atHome} onClick={() => setAtHome(h => !h)}>at home</button>
             {recentPlaces.map(p => (
@@ -199,10 +232,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-            <span id="score-label" className="t-label">how was it?</span>
-            {score != null && <span className="t-score" style={{ fontSize: 64, lineHeight: 0.8 }} aria-live="polite">{formatScore(score)}</span>}
+            <span id="how" tabIndex={-1} style={{ outline: "none" }}><span id="score-label" className="t-label">how was it?</span></span>
+            {score != null && <span key={score} className="t-score pop" style={{ fontSize: 64, lineHeight: 0.8 }} aria-live="polite">{formatScore(score)}</span>}
           </div>
           <ScorePicker value={score} onChange={setScore} />
+          {error?.at === "how" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
         </div>
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -220,7 +254,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
             className="line-input" style={{ padding: "8px 0", fontFamily: "var(--font-hand)", fontSize: 24, lineHeight: 1.2, resize: "none" }} />
         </div>
 
-        {error && <p role="alert" style={{ fontSize: 14, color: "var(--c-ink)" }}>{error}</p>}
+        {error && !error.at && <p role="alert" style={{ fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
       </section>
 
       <div style={{

@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr"
+import { loginPath, safeNext } from "@niche/auth/paths"
 import { NextResponse, type NextRequest } from "next/server"
 
-const PUBLIC_ROUTES = ["/auth/login", "/auth/signup", "/auth/callback", "/join", "/privacy", "/terms", "/credits"]
+const PUBLIC_ROUTES = ["/auth/", "/api/image/", "/join", "/privacy", "/terms", "/credits"]
 
 /** The map home and the shops on it: anyone can look around before joining. */
 const OPEN_TO_ALL = ["/", "/api/places/bbox"]
@@ -32,14 +33,14 @@ export async function middleware(request: NextRequest) {
   const user = data?.claims?.sub ? data.claims : null
   const pathname = request.nextUrl.pathname
 
-  // Not logged in — redirect to login (except public routes)
+  // Not logged in: sign in first, then carry on to where they were headed.
   if (!user && !OPEN_TO_ALL.includes(pathname) && !PUBLIC_ROUTES.some((r) => pathname.startsWith(r))) {
-    return NextResponse.redirect(new URL("/auth/login", request.url))
+    return NextResponse.redirect(new URL(loginPath(pathname + request.nextUrl.search), request.url))
   }
 
-  // Logged in but on login/signup page — redirect home
-  if (user && (pathname === "/auth/login" || pathname === "/auth/signup")) {
-    return NextResponse.redirect(new URL("/", request.url))
+  // Already signed in: no need for the sign-in page.
+  if (user && pathname === "/auth/login") {
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url))
   }
 
   return response

@@ -1,12 +1,16 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { getServerSession } from "@niche/auth/server"
 import { getActivity, getHomeFeed, getSuggestedPeople, type ActivityItem } from "@niche/database"
+import { Photo } from "@niche/ui/feel"
 import AppShell from "@/components/ui/AppShell"
 import { Avatar, PageTitle, SectionHeading } from "@/components/ui/Primitives"
 import { Community, CoverStory, Feed } from "@/components/home/Cover"
 import FollowButton from "@/components/profile/FollowButton"
 import { APP_ID, timeAgo } from "@/lib/boba"
 import PeopleSearch from "./PeopleSearch"
+
+export const metadata: Metadata = { title: "friends" }
 
 function describe(item: ActivityItem) {
   const drink = item.review?.item_name ?? item.review?.category ?? "drink"
@@ -36,7 +40,7 @@ export default async function FriendsPage() {
     <>
       {suggestions.length > 0 && (
         <>
-          <SectionHeading aside={<span className="t-label">one tap to follow</span>}>people you might know</SectionHeading>
+          <SectionHeading>people you might know</SectionHeading>
           <section style={{ padding: "0 24px" }}>
             {suggestions.map(p => (
               <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: "1px solid var(--c-rule)" }}>
@@ -87,7 +91,7 @@ export default async function FriendsPage() {
                 </span>
                 <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{timeAgo(item.created_at)}</span>
               </span>
-              {photo && <img src={photo} alt="" loading="lazy" className="photo" style={{ width: 52, height: 52, flexShrink: 0 }} />}
+              {photo && <Photo src={photo} alt="" sizes="52px" className="photo" style={{ width: 52, height: 52, flexShrink: 0 }} />}
             </Link>
           )
         })}

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { Review } from "@niche/shared-types"
 import { DrinkDoodle, Sparkle } from "@/components/ui/Doodles"
+import { Photo } from "@niche/ui/feel"
 import { Avatar, Score } from "@/components/ui/Primitives"
 import FollowButton from "@/components/profile/FollowButton"
 import { formatScore, isHomePlace, placeLabel, timeAgo, type Cup } from "@/lib/brew"
@@ -19,7 +20,7 @@ export function CoverStory({ review, when = "today" }: { review: Review; when?: 
       style={{ display: "flex", flexDirection: "column", gap: 14, margin: "0 12px" }}
     >
       {photo
-        ? <img src={photo} alt="" className="photo" style={{ height: 360 }} />
+        ? <Photo src={photo} alt="" eager sizes="(max-width: 430px) 100vw, 430px" className="photo" style={{ height: 360 }} />
         : (
           <span style={{ height: 300, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--c-paper)", border: "1px solid var(--c-rule)", borderRadius: 2 }}>
             <DrinkDoodle category={r.category} itemName={r.item_name} atHome={isHomePlace(r.place)} size={190} />
@@ -84,7 +85,7 @@ function FeedEntry({ review }: { review: Review }) {
   return (
     <Link href={`/review/${r.id}`} aria-label={`${name} from ${by}, ${formatScore(r.score)}`} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <span style={{ padding: "0 24px" }}>{byline}</span>
-      <img src={photo} alt="" loading="lazy" decoding="async" className="photo" style={{ height: 300, margin: "0 12px", width: "calc(100% - 24px)" }} />
+      <Photo src={photo} alt="" sizes="(max-width: 430px) 100vw, 430px" className="photo" style={{ height: 300, margin: "0 12px", width: "calc(100% - 24px)" }} />
       <span style={{ display: "flex", flexDirection: "column", gap: 5, padding: "0 24px" }}>
         <span style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
           <span className="t-title" style={{ fontSize: 24 }}>{name}</span>
@@ -128,7 +129,7 @@ export function Feed({ reviews }: { reviews: Review[] }) {
         </div>
       ))}
       <p className="t-meta" style={{ padding: "36px 24px 0", textAlign: "center" }}>
-        That’s everything from people you follow. <Link href="/friends" style={{ color: "var(--c-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>Find more people</Link> to fill the page.
+        That’s everything from people you follow. <a href="#find" style={{ color: "var(--c-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>Find more people</a> to fill the page.
       </p>
     </section>
   )
@@ -169,7 +170,7 @@ export function Community({ reviews, viewerId, first = false }: { reviews: Revie
         {reviews.map(r => <FeedEntry key={r.id} review={r} />)}
       </div>
       <p className="t-meta" style={{ padding: "30px 24px 0", textAlign: "center" }}>
-        Follow people to fill your own feed. <Link href="/friends" style={{ color: "var(--c-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>Find friends</Link>
+        Follow people to fill your own feed. <a href="#find" style={{ color: "var(--c-ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>Find friends</a>
       </p>
     </section>
   )

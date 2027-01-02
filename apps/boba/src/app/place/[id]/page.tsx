@@ -2,6 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
 import { getFirstLog, getFollowing, getMyClosedReport, getPlaceById, getPlaceReviews, getShopLogs, isPlaceSaved } from "@niche/database"
+import { Photo } from "@niche/ui/feel"
 import AppShell from "@/components/ui/AppShell"
 import BackButton from "@/components/ui/BackButton"
 import PlaceMapCard from "@/components/map/PlaceMapCard"
@@ -65,15 +66,15 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
     <AppShell>
       <div style={{ position: "relative" }}>
         {hero
-          ? <img src={hero} alt={place.name} style={{ width: "100%", height: 400, objectFit: "cover", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }} />
-          : <div aria-hidden="true" className="t-display" style={{ height: 300, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 160, fontStyle: "italic", color: "var(--c-mid)", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }}>{place.name.trim()[0]?.toLowerCase()}</div>}
+          ? <Photo src={hero} alt={place.name} eager sizes="(max-width: 430px) 100vw, 430px" style={{ width: "100%", height: 400, objectFit: "cover", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }} />
+          : <div aria-hidden="true" className="t-display" style={{ height: 220, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 120, fontStyle: "italic", color: "var(--c-mid)", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }}>{place.name.trim()[0]?.toLowerCase()}</div>}
         <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton fallback="/" /></div>
       </div>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 10, padding: "24px 24px 0" }}>
         <span className="t-label">{["shop", place.city].filter(Boolean).join(" · ")}</span>
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-          <h1 className="t-display" style={{ fontSize: 52 }}>{place.name}</h1>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20 }}>
+          <h1 className="t-display" style={{ fontSize: place.name.length > 18 ? 40 : 52, overflowWrap: "anywhere" }}>{place.name}</h1>
           {place.avg_score != null && (
             <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, flexShrink: 0 }}>
               <span className="t-score" style={{ fontSize: 44 }}>{formatScore(place.avg_score)}</span>
@@ -92,10 +93,10 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
       </section>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, padding: "22px 24px 0" }}>
-        <Link href={`/log?place=${place.id}`} className="btn btn-primary" style={{ padding: 0 }}><PlusIcon size={14} />{firstSip ? "log the first sip" : "log a drink here"}</Link>
+        <Link href={`/log?place=${place.id}`} className="btn btn-primary" style={{ gridColumn: "1 / -1" }}><PlusIcon size={14} />{firstSip ? "log the first sip" : "log a drink here"}</Link>
+        <SavePlace id={place.id} userId={user.id} saved={saved} />
         <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ padding: 0 }}>directions ↗</a>
       </div>
-      <div style={{ display: "grid", padding: "10px 24px 0" }}><SavePlace id={place.id} userId={user.id} saved={saved} /></div>
       {place.closed && <p className="t-meta" style={{ padding: "14px 24px 0", fontSize: 14 }}>This shop has closed for good.</p>}
 
       {firstSip && (
@@ -131,7 +132,7 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
             <div key={m.name} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "14px 0", borderBottom: "1px solid var(--c-rule)" }}>
               <span className="t-title" style={{ fontSize: 22 }}>{m.name}</span>
               <span aria-hidden="true" style={{ flexGrow: 1, borderBottom: "1px dotted var(--c-rule)", transform: "translateY(-4px)" }} />
-              <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{m.cups} {m.cups === 1 ? "sip" : "sips"}</span>
+              <span style={{ fontSize: 12, color: "var(--c-mid)", whiteSpace: "nowrap" }}>{m.cups} {m.cups === 1 ? "sip" : "sips"}</span>
               <span className="t-score" style={{ fontSize: 22, width: 40, textAlign: "right" }}>{formatScore(m.avg)}</span>
             </div>
           ))}

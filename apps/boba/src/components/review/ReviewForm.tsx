@@ -5,6 +5,7 @@ import { useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
+import { useDraft } from "@niche/ui/feel"
 import { ScorePicker } from "@niche/ui/score"
 import { createReview, upsertPlace } from "@niche/database"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes } from "@niche/shared-types"
@@ -58,9 +59,29 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const [toppings, setToppings] = useState<string[]>([])
   const [tags, setTags] = useState<string[]>([])
   const [note, setNote] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [error, setErrorText] = useState<{ text: string; at: string | null } | null>(null)
+  /** Says what's missing and takes you to it. */
+  const setError = (text: string | null, at: string | null = null) => {
+    setErrorText(text ? { text, at } : null)
+    const field = at ? document.getElementById(at) : null
+    field?.scrollIntoView({ block: "center", behavior: "smooth" })
+    field?.focus({ preventScroll: true })
+  }
   const [saving, startSaving] = useTransition()
   const openedAt = useRef(Date.now())
+
+  // Left half-way? It's still here when you come back (not the photo: browsers won't keep it).
+  const started = !!drink.trim() || !!note.trim() || score != null
+  const draft = useDraft<{ drink: string; note: string; score: number | null; tags: string[]; where: string; place: PickedPlace | null; sugar: BobaSugarLevel | null; ice: BobaIceLevel | null; toppings: string[] }>("boba:draft", started ? { drink, note, score, tags, sugar, ice, toppings, where: shopQuery, place } : null, kept => {
+    setDrink(kept.drink); setNote(kept.note); setScore(kept.score); setTags(kept.tags); setSugar(kept.sugar); setIce(kept.ice); setToppings(kept.toppings)
+    // Coming from a shop's page, that shop wins.
+    if (!initialPlace && !initialName) { setShopQuery(kept.where); setPlace(kept.place) }
+  })
+  const startOver = () => {
+    draft.dismiss()
+    setDrink(""); setNote(""); setScore(null); setTags([]); setSugar(null); setIce(null); setToppings([])
+    if (!initialPlace) { setShopQuery(""); setPlace(null) }
+  }
 
   const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -78,10 +99,10 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const drinkIdeas = menu.drinks.filter(d => d.toLowerCase() !== needle && d.toLowerCase().includes(needle))
 
   const submit = () => {
-    if (!drink.trim()) { setError("What did you order?"); return }
+    if (!drink.trim()) { setError("What did you order?", "drink"); return }
     const typedName = shopQuery.trim()
-    if (!place && !typedName) { setError("Where was it? Search for the shop, or type its name."); return }
-    if (score == null) { setError("How was it? Tap loved it, it was fine or not for me."); return }
+    if (!place && !typedName) { setError("Where was it? Search for the shop, or type its name.", "shop"); return }
+    if (score == null) { setError("How was it? Tap loved it, it was fine or not for me.", "how"); return }
     setError(null)
 
     startSaving(async () => {
@@ -93,7 +114,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           const path = `boba/${userId}/${Date.now()}.jpg`
           const blob = await compressImage(photoFile)
           const { error: uploadError } = await supabase.storage.from("review-images").upload(path, blob, { contentType: "image/jpeg" })
-          if (uploadError) throw new Error("Your photo didn't upload — try again, or log it without one.")
+          if (uploadError) throw new Error("Your photo didn’t upload. Try again, or log it without one.")
           imageUrls = [supabase.storage.from("review-images").getPublicUrl(path).data.publicUrl]
         }
 
@@ -138,10 +159,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           seconds_to_log: Math.round((Date.now() - openedAt.current) / 1000),
         })
 
-        router.replace(`/review/${review.id}`)
+        draft.clear()
+        router.replace(`/review/${review.id}?logged=1`)
         router.refresh()
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong — try again.")
+        setError(e instanceof Error ? e.message : "Something went wrong. Try again.")
       }
     })
   }
@@ -155,6 +177,13 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         <span className="t-label" style={{ textAlign: "center" }}>a new sip</span>
       </header>
 
+      {draft.restored && (
+        <p className="t-meta rise" style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
+          picked up where you left off ·
+          <button type="button" onClick={startOver} style={{ minHeight: 32, padding: 0, background: "none", border: "none", color: "inherit", fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>start over</button>
+        </p>
+      )}
+
       <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="sr-only" id="photo" />
       <div style={{ position: "relative", margin: "8px 12px 0" }}>
         {photoPreview ? (
@@ -167,12 +196,14 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </>
         ) : (
           <label htmlFor="photo" style={{
-            height: 260, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10,
+            height: 112, display: "flex", alignItems: "center", gap: 18, padding: "0 24px",
             background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 24, cursor: "pointer",
           }}>
-            <BobaCup size={96} />
-            <span style={{ fontSize: 14, fontWeight: 600 }}>add a photo</span>
-            <span className="t-meta" style={{ fontSize: 12 }}>optional, but it makes the page</span>
+            <BobaCup size={72} />
+            <span style={{ display: "grid", gap: 3 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>add a photo</span>
+              <span className="t-meta">optional, but it makes the page</span>
+            </span>
           </label>
         )}
       </div>
@@ -182,6 +213,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <label htmlFor="drink" className="t-label">what</label>
           <input id="drink" value={drink} onChange={e => setDrink(e.target.value)} placeholder="brown sugar milk tea" autoComplete="off"
             className="line-input" style={{ height: 56, fontFamily: "var(--font-display)", fontSize: 32 }} />
+          {error?.at === "drink" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
           {drinkIdeas.length > 0 && (
             <div role="group" aria-label={`Logged at ${place?.name}`} style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 8 }}>
               {drinkIdeas.map(d => <button key={d} type="button" className="pill" onClick={() => setDrink(d)}>{d}</button>)}
@@ -194,6 +226,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <PlacePicker id="shop" query={shopQuery} place={place}
             onQueryChange={q => { setShopQuery(q); if (place && q !== place.name) setPlace(null) }}
             onPick={pickPlace} />
+          {error?.at === "shop" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
           {recentPlaces.length > 0 && (
             <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
               {recentPlaces.map(p => (
@@ -205,10 +238,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-            <span id="score-label" className="t-label">how was it?</span>
-            {score != null && <span className="t-score" style={{ fontSize: 62, lineHeight: 0.8 }} aria-live="polite">{formatScore(score)}</span>}
+            <span id="how" tabIndex={-1} style={{ outline: "none" }}><span id="score-label" className="t-label">how was it?</span></span>
+            {score != null && <span key={score} className="t-score pop" style={{ fontSize: 62, lineHeight: 0.8 }} aria-live="polite">{formatScore(score)}</span>}
           </div>
           <ScorePicker value={score} onChange={setScore} />
+          {error?.at === "how" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
         </div>
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -247,7 +281,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
             className="line-input" style={{ padding: "8px 0", fontFamily: "var(--font-hand)", fontSize: 24, lineHeight: 1.2, resize: "none" }} />
         </div>
 
-        {error && <p role="alert" style={{ fontSize: 14, fontWeight: 600 }}>{error}</p>}
+        {error && !error.at && <p role="alert" style={{ fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
       </section>
 
       <div style={{

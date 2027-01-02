@@ -1,9 +1,12 @@
+import type { Metadata } from "next"
 import { getServerSession } from "@niche/auth/server"
 import { getPlaceById, getUserReviews } from "@niche/database"
 import type { Place } from "@niche/shared-types"
 import AppShell from "@/components/ui/AppShell"
 import ReviewForm, { type RecentPlace } from "@/components/review/ReviewForm"
 import { APP_ID, isHomePlace, type Cup } from "@/lib/brew"
+
+export const metadata: Metadata = { title: "a new cup" }
 
 function toRecent(p: Pick<Place, "id" | "name" | "address" | "city" | "state" | "lat" | "lng" | "google_place_id">): RecentPlace {
   return {

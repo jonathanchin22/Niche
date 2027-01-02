@@ -40,6 +40,8 @@ http.createServer((req, res) => {
       return json(res, 401, { message: "invalid token" })
     }
   }
+  if (req.url.startsWith("/auth/v1/token")) return json(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" })
+  if (req.url.startsWith("/auth/v1/recover")) return json(res, 200, {})
   if (req.url.startsWith("/auth/v1/logout")) { res.writeHead(204); return res.end() }
   if (req.url.startsWith("/storage/v1/")) return json(res, 200, [])
   if (req.url.startsWith("/overpass/_count")) return json(res, 200, { count: overpassHits })

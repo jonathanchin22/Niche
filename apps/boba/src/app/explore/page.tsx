@@ -1,8 +1,11 @@
+import type { Metadata } from "next"
 import { getServerSession } from "@niche/auth/server"
 import { getFirstReviewCount, getFriendsLovedPlaces } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import ExploreClient from "./ExploreClient"
 import { APP_ID } from "@/lib/boba"
+
+export const metadata: Metadata = { title: "explore" }
 
 export default async function ExplorePage() {
   const { supabase, user } = await getServerSession()

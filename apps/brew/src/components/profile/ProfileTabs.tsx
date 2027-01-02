@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
+import { Tabs } from "@niche/ui/feel"
 
 export type ProfileTab = "cups" | "ranked" | "try" | "cafes"
 
@@ -36,19 +37,10 @@ export default function ProfileTabs({ tabs, initial, base }: {
 
   return (
     <>
-      <div role="tablist" aria-label="Profile sections" style={{ display: "grid", gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, margin: "14px 0 2px" }}>
-        {tabs.map(t => (
-          <button key={t.key} type="button" role="tab" aria-selected={active === t.key} onClick={() => select(t.key)}
-            style={{
-              height: 44, background: "none", border: "none", cursor: "pointer", fontSize: 14,
-              fontWeight: active === t.key ? 500 : 400, color: active === t.key ? "var(--c-ink)" : "var(--c-mid)",
-              borderBottom: active === t.key ? "1.5px solid var(--c-ink)" : "1px solid var(--c-rule)",
-            }}>
-            {t.label}
-          </button>
-        ))}
+      <div style={{ margin: "14px 0 2px" }}>
+        <Tabs label="Profile sections" tabs={tabs} value={active} onChange={select} />
       </div>
-      <div role="tabpanel" aria-label={current?.label}>{current?.panel}</div>
+      <div key={current?.key} role="tabpanel" aria-label={current?.label} className="page-in">{current?.panel}</div>
     </>
   )
 }

@@ -93,6 +93,18 @@ export async function signIn({ email, password }: { email: string; password: str
   return data
 }
 
+// ─── Forgotten password ──────────────────────────────────────────────────────
+/** Emails a link that signs you in on the "new password" page. Says nothing about whether the account exists. */
+export async function sendPasswordReset(email: string, redirectTo: string): Promise<void> {
+  const { error } = await createClient().auth.resetPasswordForEmail(email, { redirectTo })
+  if (error) throw error
+}
+
+export async function setNewPassword(password: string): Promise<void> {
+  const { error } = await createClient().auth.updateUser({ password })
+  if (error) throw error
+}
+
 // ─── Sign in with Google / Apple (OAuth) ─────────────────────────────────────
 export async function signInWithOAuth(provider: "google" | "apple", redirectTo: string) {
   const supabase = createClient()
