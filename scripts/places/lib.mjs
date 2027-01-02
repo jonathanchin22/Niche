@@ -129,6 +129,8 @@ const NOT_A_CAFE = /hard rock|mimi'?s caf|eat chow|urbane caf|blueberry hill|^wa
 // Any kind of food or drink place may be a boba shop listed loosely; nothing else is, whatever its
 // name ("boba" is in Rabobank and Soboba Casino).
 const SERVES_DRINKS = /food|beverage|cafe|coffee|tea|dessert|juice|smoothie|ice_cream|yogurt|bakery|donut|restaurant|snack|candy/
+// The Alley and Bambu are also bars, steakhouses and burger places.
+const NOT_BOBA = /steak|grill|burger|barbecue|bar_and|equipment|supplies/
 // Plenty of traditional tea rooms are called a tea house, so that alone isn't a boba name.
 const BOBA_NAME = new RegExp(`${BOBA_NAMES.split("|").filter(n => n !== "tea ?house").join("|")}|${BOBA_CHAINS.source}`, "i")
 
@@ -144,7 +146,7 @@ export function overtureTags(p, app) {
   if (p.category === "coffee_roastery") tags.craft = "roaster"
   if (p.category === "bubble_tea_shop" || (p.alternates ?? []).includes("bubble_tea_shop")) tags.cuisine = "bubble_tea"
   if (app === "brew" && !COFFEE.has(p.category)) return null
-  if (app === "boba" && !tags.cuisine && !(SERVES_DRINKS.test(p.category ?? "") && BOBA_NAME.test(p.name))) return null
+  if (app === "boba" && !tags.cuisine && !(SERVES_DRINKS.test(p.category ?? "") && !NOT_BOBA.test(p.category) && BOBA_NAME.test(p.name))) return null
   return tags
 }
 

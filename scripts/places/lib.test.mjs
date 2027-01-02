@@ -139,7 +139,7 @@ test("Overture boba: words that only contain a boba name aren't boba shops", () 
   const all = [
     ["Tin City Machine", "machine_shop"], ["The Coffee Machine", "coffee_shop"], ["Machino Donuts", "donut_shop"], ["Rabobank", "bank"],
     ["Soboba Casino", "casino"], ["Immaculate Conception Church", "roman_catholic_place_of_worship"], ["Immaculate Bakery", "bakery"],
-    ["Balboa Bubbles", "laundromat"], ["Bubbles Cafe", "cafe"], ["Piedmont Tea House", "tea_room"],
+    ["Balboa Bubbles", "laundromat"], ["Bubbles Cafe", "cafe"], ["Piedmont Tea House", "tea_room"], ["The Alley", "steakhouse"],
     ["Machi Machi", "cafe"], ["Bubble Tea Lab", "dessert_shop"], ["Honeyboba", "tea_room"], ["MACU Tea", "tea_room"], ["Bako Tea House", "bubble_tea_shop"],
   ].map(([name, category], i) => ovm(i % 10, name, category, { id: `1000${String(i).padStart(4, "0")}-0000-0000-0000-000000000000` }))
   assert.deepEqual(overturePlaces("boba", all, CALIFORNIA).map(p => p.name).sort(), ["Bako Tea House", "Bubble Tea Lab", "Honeyboba", "MACU Tea", "Machi Machi"])

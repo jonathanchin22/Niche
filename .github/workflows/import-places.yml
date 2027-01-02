@@ -94,29 +94,6 @@ jobs:
         if: steps.secrets.outputs.skip != '1'
         run: node scripts/places/import.mjs --region "$REGION" --overture overture.json --out places-out ${DRY_RUN:+--dry-run}
 
-      - name: Temporary look at the data
-        if: github.event_name == 'pull_request'
-        run: |
-          python3 - <<'PY'
-          import json, collections, re, glob
-          o = json.load(open('overture.json'))
-          print('LOOK states', collections.Counter((p['country'], p['state']) for p in o).most_common(25))
-          print('LOOK confidence', sum(p['confidence'] >= 0.6 for p in o), len(o))
-          import random, subprocess
-          open('none.json','w').write('[]')
-          subprocess.run(['python3','scripts/overture/export.py','--release','latest','--countries','US,CA','--names',subprocess.run(['node','scripts/places/import.mjs','--print-boba-names'],capture_output=True,text=True).stdout.strip(),'--out','all.json'],check=True)
-          out = subprocess.run(['node','scripts/places/import.mjs','--region','US,CA','--overture','all.json','--osm','none.json','--out','all-out','--dry-run'],capture_output=True,text=True)
-          print('LOOK all', ' '.join(out.stdout.split())[-500:], out.stderr[-300:])
-          by = {p['id']: p for p in json.load(open('all.json'))}
-          random.seed(3)
-          for app in ('boba','brew'):
-              rows = [r for f in sorted(glob.glob('all-out/%s-*.json' % app)) for r in json.load(open(f))]
-              print('LOOK', app, 'categories', collections.Counter(by[r[0][4:]]['category'] for r in rows).most_common(30))
-              print('LOOK', app, 'kinds', collections.Counter(r[7] for r in rows))
-              if app == 'boba': rows = [r for r in rows if by[r[0][4:]]['category'] != 'bubble_tea_shop']
-              for r in random.sample(rows, 90): print('LOOK', app, by[r[0][4:]]['category'], '|', r[1], '|', r[3], r[4])
-          PY
-
       - name: Keep the batches
         if: always() && steps.secrets.outputs.skip != '1'
         uses: actions/upload-artifact@v4
