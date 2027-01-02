@@ -179,6 +179,7 @@ Together these make the web apps measurable, store-ready and noticeably stickier
   - A legal read of the privacy and terms drafts.
   - A Supabase staging branch (needs a paid plan).
 - **Done: the map is home** (January 2027). Opening, search, filters, list and place cards for both apps; the feed moved to Friends; visitors can look around; brew keeps big chains out of sight.
+- **Done: readable map and editing** (January 2027). Names from far out, round score pearls sized by score with rings on the best, tinted areas with highways, borders and bold place names; edit your own review (drink, score, note); boba is always from a shop ("made at home" is brew only).
 - **Next:** the feature list at the top, then:
   - Phase 1 onboarding, invite links and camera-first logging.
   - Then Phase 2, the native app with push.
