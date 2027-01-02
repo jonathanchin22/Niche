@@ -1,9 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { INTRO_MS, areaZoom, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
-import { MAX_ROLL_PX, clearEdge, nestleScores, scoreRadius } from "../src/map/cluster.ts"
+import { importTs } from "../../../scripts/lib/import-ts.mjs"
 import { nameBox, placeNames } from "../src/map/names.ts"
 import { rankPlaces } from "../src/home/rank.ts"
+
+const { MAX_ROLL_PX, clearEdge, nestleScores, scoreRadius } = await importTs(new URL("../src/map/cluster.ts", import.meta.url).pathname)
 
 const HERE = { lat: 43.47, lng: -80.53 }
 const rand = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -86,9 +88,30 @@ test("two rated neighbours both keep their score at any zoom, and the better one
   }
 })
 
+test("however many share its spot, the best place keeps its name", () => {
+  const screen = { width: 390, height: 700 }
+  for (let seed = 1; seed <= 400; seed++) {
+    const r = rand(seed)
+    const near = Array.from({ length: 1 + (seed % 9) }, (_, i) => ({ ...scored(`n${Math.floor(r() * 1e6)}-${i}`, 195 + (r() - 0.5) * 90 * (seed % 3), 350 + (r() - 0.5) * 90 * (seed % 3), 6.5), name: { w: 120, h: 17 } }))
+    const pins = [{ ...scored("best", 195, 350, 8.9), name: { w: 80, h: 17 } }, ...near]
+    const { at } = nestleScores(pins, [], { screen })
+    assert.deepEqual(at.get("best"), { x: 195, y: 350 })
+    const shown = pins.filter(p => at.has(p.id)).map(p => ({ id: p.id, r: p.r, ...p.name, ...at.get(p.id), rank: 11 - p.score, overMinor: true }))
+    // Only a neighbour standing on its own spot may take the room.
+    const fixed = near.filter(p => at.get(p.id)?.x === p.x && at.get(p.id)?.y === p.y).length
+    if (fixed === 0) assert.ok(placeNames(shown, shown, screen).has("best"), `seed ${seed}`)
+  }
+})
+
+test("any two scores at one address both show, and zoomed all the way in so does everyone", () => {
+  for (let a = 1; a <= 10; a += 0.5) for (let b = 1; b <= a; b += 0.5) assert.equal(nestleScores([scored("a", 195, 350, a), scored("b", 195, 350, b)], []).folded.size, 0, `${a} and ${b}`)
+  const plaza = Array.from({ length: 25 }, (_, i) => ({ ...scored(`p${i}`, 195, 350, 5 + (i % 10) / 2), name: { w: 110, h: 17 } }))
+  assert.equal(nestleScores(plaza, [], { maxRoll: Infinity }).folded.size, 0)
+})
+
 test("the +2 sits on the side away from the neighbours", () => {
   const c = { x: 0, y: 0, r: 20 }
-  assert.ok(clearEdge(c, [{ x: 30, y: -30, r: 20 }]).y > 0)
+  assert.ok(clearEdge(c, [{ x: 30, y: -30, r: 20 }]).x < 0)
   assert.ok(clearEdge(c, [{ x: -41, y: 0, r: 20 }]).x > 0)
   const alone = clearEdge(c, [])
   assert.ok(alone.x > 0 && alone.y < 0)

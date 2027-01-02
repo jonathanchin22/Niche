@@ -261,10 +261,11 @@ export default function PlacesMap({
       if (m.kind !== "pin" || !pin || m.marker.getElement().classList.contains("pm-waiting")) return []
       return [{ id, m, pin, ...pixel(map, pin) }]
     })
-    const scores = shown.flatMap(({ id, pin, x, y }) => (pin.score == null ? [] : [{ id, x, y, score: pin.score, r: big ? scoreRadius(pin.score) : 14 }]))
+    const scores = shown.flatMap(({ id, m, pin, x, y }) => (pin.score == null ? [] : [{ id, x, y, score: pin.score, r: big ? scoreRadius(pin.score) : 14, name: { w: m.label.offsetWidth, h: m.label.offsetHeight } }]))
     const callingId = all.find(p => p.callout)?.id
-    const { at: spots, folded } = nestleScores(big ? scores : [], [chosen, callingId].filter((id): id is string => !!id))
     const { clientWidth: width, clientHeight: height } = map.getContainer()
+    const screen = { width, height, coveredAbove: latest.current.coveredAbove, coveredBelow: latest.current.coveredBelow }
+    const { at: spots, folded } = nestleScores(big ? scores : [], [chosen, callingId].filter((id): id is string => !!id), { screen, maxRoll: map.getZoom() >= CLUSTER_MAX_ZOOM ? Infinity : undefined })
     const glowing = new Set(big
       ? scores.filter(p => p.score >= GLOW_FROM && p.id !== callingId && spots.has(p.id) && p.x > 0 && p.y > 0 && p.x < width && p.y < height)
           .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, GLOW_MAX).map(p => p.id)
@@ -302,9 +303,9 @@ export default function PlacesMap({
     for (const m of entries.current.values()) {
       if (m.kind !== "group") continue
       const { x, y } = pixel(map, m.at)
-      obstacles.push({ x, y, r: m.r })
+      obstacles.push({ x, y, r: m.r, minor: true })
     }
-    const sides = placeNames(named, obstacles, { width, height, coveredAbove: latest.current.coveredAbove, coveredBelow: latest.current.coveredBelow })
+    const sides = placeNames(named, obstacles, screen)
     for (const [id, m] of entries.current) if (m.kind === "pin") m.label.dataset.side = sides.get(id) ?? ""
 
     // The map's own names keep clear of all that; worked out again once it's still.
