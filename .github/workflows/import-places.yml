@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
-      REGION: ${{ github.event_name == 'pull_request' && 'CA-ON,US-CA' || inputs.region || 'US,CA' }}
+      REGION: ${{ github.event_name == 'pull_request' && 'CA-PE,US-RI' || inputs.region || 'US,CA' }}
       DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && '1' || '' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -102,14 +102,19 @@ jobs:
           o = json.load(open('overture.json'))
           print('LOOK states', collections.Counter((p['country'], p['state']) for p in o).most_common(25))
           print('LOOK confidence', sum(p['confidence'] >= 0.6 for p in o), len(o))
-          import random
-          by = {p['id']: p for p in o}
-          rows = [r for f in sorted(glob.glob('places-out/boba-*.json')) for r in json.load(open(f)) if r[0].startswith('ovm')]
-          cats = collections.Counter(by[r[0][4:]]['category'] for r in rows)
-          print('LOOK boba categories', cats.most_common(60))
-          random.seed(1)
-          odd = [r for r in rows if by[r[0][4:]]['category'] not in ('bubble_tea_shop',)]
-          for r in random.sample(odd, 260): print('LOOK', by[r[0][4:]]['category'], '|', r[1])
+          import random, subprocess
+          open('none.json','w').write('[]')
+          subprocess.run(['python3','scripts/overture/export.py','--release','latest','--countries','US,CA','--names',subprocess.run(['node','scripts/places/import.mjs','--print-boba-names'],capture_output=True,text=True).stdout.strip(),'--out','all.json'],check=True)
+          out = subprocess.run(['node','scripts/places/import.mjs','--region','US,CA','--overture','all.json','--osm','none.json','--out','all-out','--dry-run'],capture_output=True,text=True)
+          print('LOOK all', ' '.join(out.stdout.split())[-500:], out.stderr[-300:])
+          by = {p['id']: p for p in json.load(open('all.json'))}
+          random.seed(3)
+          for app in ('boba','brew'):
+              rows = [r for f in sorted(glob.glob('all-out/%s-*.json' % app)) for r in json.load(open(f))]
+              print('LOOK', app, 'categories', collections.Counter(by[r[0][4:]]['category'] for r in rows).most_common(30))
+              print('LOOK', app, 'kinds', collections.Counter(r[7] for r in rows))
+              if app == 'boba': rows = [r for r in rows if by[r[0][4:]]['category'] != 'bubble_tea_shop']
+              for r in random.sample(rows, 90): print('LOOK', app, by[r[0][4:]]['category'], '|', r[1], '|', r[3], r[4])
           PY
 
       - name: Keep the batches

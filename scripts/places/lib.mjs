@@ -126,11 +126,17 @@ const COFFEE = new Set(["coffee_shop", "cafe", "coffee_roastery", "espresso_bar"
 const COFFEE_WORDS = /coff|torr[eé]f|br[uû]lerie|koff|\bcaf|kafe|caff|espresso|roast|brew|bean|java|latte|kopi|grind|barista|perk|cuppa|\bcup\b|\bmugs?\b|drip|c[aà] ?ph[eê]|matcha/i
 const NOT_A_CAFE = /hard rock|mimi'?s caf|eat chow|urbane caf|blueberry hill|^warner$|diner|grill|chicken|burger|pizza|taco|barber|laund|jeans|fajas|cowork|dining services|mcdonald|farmer bros|coffee service|international|catering|market\b/i
 
+// Any kind of food or drink place may be a boba shop listed loosely; nothing else is, whatever its
+// name ("boba" is in Rabobank and Soboba Casino).
+const SERVES_DRINKS = /food|beverage|cafe|coffee|tea|dessert|juice|smoothie|ice_cream|yogurt|bakery|donut|restaurant|snack|candy/
+// Plenty of traditional tea rooms are called a tea house, so that alone isn't a boba name.
+const BOBA_NAME = new RegExp(`${BOBA_NAMES.split("|").filter(n => n !== "tea ?house").join("|")}|${BOBA_CHAINS.source}`, "i")
+
 /**
  * An Overture place as the OSM tags the classifier understands, or null when
- * it can't be this app's kind of place. For boba, any category counts if the
- * name says boba (tea shops listed as juice bars, dessert shops or
- * restaurants); restaurants are held to the classifier's stricter rule.
+ * it can't be this app's kind of place. For boba, any food or drink category
+ * counts if the name says boba (tea shops listed as juice bars, dessert shops
+ * or restaurants); restaurants are held to the classifier's stricter rule.
  */
 export function overtureTags(p, app) {
   const tags = { name: p.name, amenity: /restaurant/.test(p.category ?? "") ? "restaurant" : "cafe" }
@@ -138,6 +144,7 @@ export function overtureTags(p, app) {
   if (p.category === "coffee_roastery") tags.craft = "roaster"
   if (p.category === "bubble_tea_shop" || (p.alternates ?? []).includes("bubble_tea_shop")) tags.cuisine = "bubble_tea"
   if (app === "brew" && !COFFEE.has(p.category)) return null
+  if (app === "boba" && !tags.cuisine && !(SERVES_DRINKS.test(p.category ?? "") && BOBA_NAME.test(p.name))) return null
   return tags
 }
 
