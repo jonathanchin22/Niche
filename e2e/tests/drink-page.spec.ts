@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { PRIYA_FLAT_WHITE, signInAs } from "./helpers"
 import { BOBA_PORT } from "../playwright.config"
 
-const photo = (app: string, name: string) => ({ name, mimeType: "image/jpeg", buffer: readFileSync(new URL(`../../apps/${app}/public/img/signin.jpg`, import.meta.url)) })
+const photo = (app: string, name: string) => ({ name, mimeType: "image/jpeg", buffer: readFileSync(`../apps/${app}/public/img/signin.jpg`) })
 
 for (const [app, base, theirs, mine] of [
   ["brew", "", PRIYA_FLAT_WHITE, "20000000-0000-0000-0000-000000000003"],
