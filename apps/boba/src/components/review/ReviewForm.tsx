@@ -152,7 +152,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
       )}
 
       <div style={{ margin: "8px 12px 0" }}>
-        <PhotoPicker id="photo" photos={photos} onChange={setPhotos} size={148} disabled={saving} empty={
+        <PhotoPicker id="photo" photos={photos} onChange={setPhotos} size={112} disabled={saving} empty={
           <span style={{
             height: 112, display: "flex", alignItems: "center", gap: 18, padding: "0 24px",
             background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 24,
