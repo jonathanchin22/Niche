@@ -90,7 +90,7 @@ export default function HomeMap({ userId, marks }: { userId: string | null; mark
     <MapHome<CatalogPlace, FoundPlace>
       storageKey="boba:home" copy={COPY} theme={theme} cup={<BobaCup size={56} />}
       signedIn={!!userId} signInHref="/auth/login"
-      words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
+      words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} taste={marks} isQuiet={isQuiet}
       locate={getCurrentPosition} load={load} find={find} findNew={findNew} findArea={findArea} openFound={openFound}
       addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
       savePlace={async (p, saved) => {

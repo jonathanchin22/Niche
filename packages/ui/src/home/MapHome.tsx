@@ -7,8 +7,9 @@ import type { MapTheme } from "../map/theme"
 import PlaceClosed from "../place/PlaceClosed"
 import WantToTry from "../place/WantToTry"
 import "./home.css"
+import { pickForYou, pickWords, type Picked, type Taste } from "./pick"
 import { isRated, rankPlaces } from "./rank"
-import { firstOpen, readHome, writeHome } from "./state"
+import { firstOpen, readHome, readPick, today, writeHome, writePick } from "./state"
 
 interface LatLng { lat: number; lng: number }
 
@@ -57,6 +58,8 @@ export interface MapHomeProps<P extends HomePlace, F> {
   words: Record<string, Words>
   friendPlaceIds: string[]
   savedPlaceIds: string[]
+  /** What today's pick goes on. */
+  taste: Taste
   /** Big chains stay out of sight until someone logs there or asks for them. */
   isQuiet: (place: P) => boolean
   locate: () => Promise<LatLng | null>
@@ -91,6 +94,12 @@ const MENU_PX = 96
 /** The search bar and filters over the top of the map. */
 const HEAD_PX = 110
 const CARD_PX = 234
+/** The welcome card, for its first few seconds. */
+const HELLO_PX = 92
+/** The line on a picked place's card. */
+const PICK_LINE_PX = 30
+/** Each way from you: far enough for a pick to be a little trip. */
+const PICK_DEG = 0.135
 
 const metres = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`)
 const score = (n: number) => (n >= 9.95 ? "10" : n.toFixed(1))
@@ -226,6 +235,39 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
     return () => { clearTimeout(t); ctrl.abort() }
   }, [bounds, here, add])
 
+  // Somewhere a little further out to go and look at, once a day. Looked for alongside the map itself, so it calls as soon as the map is up.
+  const [pick, setPick] = useState<(Picked<P> & { seen: boolean }) | null>(null)
+  useEffect(() => {
+    if (!here) return
+    const ctrl = new AbortController()
+    const day = today()
+    const key = `${storageKey}:pick`
+    live.current.load(around(here, PICK_DEG), here, ctrl.signal).then(({ places }) => {
+      if (ctrl.signal.aborted) return
+      const { taste, friendPlaceIds, isQuiet: quietly } = live.current
+      const was = readPick(key, day)
+      const found = pickForYou(places, { taste, friends: new Set(friendPlaceIds), isQuiet: quietly, day, keep: was?.id })
+      if (!found || (was?.seen && found.place.id !== was.id)) return
+      add([found.place])
+      writePick(key, { day, id: found.place.id, seen: !!was?.seen })
+      setPick({ ...found, seen: !!was?.seen })
+    }, () => { /* No pick today is fine: the map works without one. */ })
+    return () => ctrl.abort()
+  }, [here, add, storageKey])
+  const pickOpen = !!pick && selectedId === pick.place.id
+  const pickOpened = useRef(false)
+  useEffect(() => {
+    if (!pick || pick.seen) return
+    if (pickOpen) {
+      pickOpened.current = true
+      writePick(`${storageKey}:pick`, { day: today(), id: pick.place.id, seen: true })
+    } else if (pickOpened.current) {
+      // It keeps calling while its card is up, so you see it when you arrive. Closing the card ends it for the day.
+      setPick({ ...pick, seen: true })
+    }
+  }, [pick, pickOpen, storageKey])
+  const callingId = pick && !pick.seen && !filter && (phase === "opening" || phase === "ready") ? pick.place.id : null
+
   const everyone = useMemo(() => [...known.values()], [known])
   const quiet = useCallback((p: P) => !isRated(p) && !saved.has(p.id) && isQuiet(p), [isQuiet, saved])
   const shown = useMemo(() => everyone.filter(p => {
@@ -239,9 +281,9 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   }), [everyone, quiet, quietShown, filter, friends, saved, selectedId])
   const pins = useMemo<MapPin[]>(() => shown.map(p => ({
     id: p.id, name: p.name, city: p.city, lat: p.lat, lng: p.lng, href: `/place/${p.id}`,
-    score: isRated(p) ? p.avg_score : null, quiet: quiet(p),
+    score: isRated(p) ? p.avg_score : null, quiet: quiet(p), callout: pick && p.id === callingId ? pickWords(pick.reason).tag : undefined,
     quote: words[p.id] ? `“${words[p.id]!.text}”` : located ? `${metres(p.distance_m)} away` : undefined,
-  })), [shown, quiet, words, located])
+  })), [shown, quiet, words, located, pick, callingId])
   const selected = selectedId ? known.get(selectedId) ?? null : null
 
   // Remember the map for the way back.
@@ -329,7 +371,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           key={`${here.lat},${here.lng}`}
           center={here} pins={pins} theme={theme} label={`Map of ${copy.place[1]} near you`} noun={copy.place}
           height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={11}
-          coveredAbove={HEAD_PX} coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX} focus={focus}
+          coveredAbove={HEAD_PX} coveredBelow={selected ? CARD_PX + MENU_PX + (pickOpen ? PICK_LINE_PX : 0) : greeting ? HELLO_PX + MENU_PX : MENU_PX} focus={focus}
           intro={openZoom} onIntroEnd={arrived} onUnavailable={unavailable}
           onCameraChange={setCamera} selectedId={selectedId} onSelect={select}
         />
@@ -398,6 +440,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
                 </span>
                 {isRated(selected) && <span className="t-score mh-big">{score(selected.avg_score!)}</span>}
               </button>
+              {pick && pickOpen && <p className="mh-picked"><b>{pickWords(pick.reason).tag}</b> {pickWords(pick.reason).line}</p>}
               <p className="t-hand mh-words">{words[selected.id] ? `“${clip(words[selected.id]!.text)}”` : isRated(selected) ? (signedIn ? "" : "sign in to read what people said") : "nobody has rated it yet. go first?"}</p>
               <div className="mh-two">
                 {signedIn
