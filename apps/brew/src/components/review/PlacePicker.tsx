@@ -11,12 +11,14 @@ export type PickedPlace = Omit<FoundPlace, "google_place_id" | "distance"> & { g
  * The "where" field: cafés near you appear as soon as the screen opens, typing
  * filters them instantly and then searches further afield.
  */
-export default function PlacePicker({ id, query, place, onQueryChange, onPick }: {
+export default function PlacePicker({ id, query, place, onQueryChange, onPick, detect = true }: {
   id: string
   query: string
   place: PickedPlace | null
   onQueryChange: (q: string) => void
   onPick: (p: PickedPlace) => void
+  /** Picks where you are by itself. Off when editing: you may be somewhere else by now. */
+  detect?: boolean
 }) {
   const [here, setHere] = useState<LatLng | null>(null)
   const [nearby, setNearby] = useState<FoundPlace[]>([])
@@ -38,7 +40,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
       setStatus("ready")
       // Only if they haven't typed or picked anything while we were looking.
       const here = detectCurrentPlace(found, pos)
-      if (here && untouched.current) {
+      if (here && detect && untouched.current) {
         setDetected(here)
         onPick(here)
         track("cafe_autodetected", { distance: Math.round(here.distance ?? 0) })
@@ -135,7 +137,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
 
       {isNew && (
         <p className="t-meta" style={{ fontSize: 13 }}>
-          new café · {added?.how === "here" ? "pinned where you are" : added?.how === "map" ? `pinned on the map${place?.address ? ` at ${place.address}` : ""}` : "no location yet"} — it’s added when you log this
+          new café · {added?.how === "here" ? "pinned where you are" : added?.how === "map" ? `pinned on the map${place?.address ? ` at ${place.address}` : ""}` : "no location yet"} — it’s added when you save
         </p>
       )}
 

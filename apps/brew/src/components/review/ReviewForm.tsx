@@ -11,20 +11,8 @@ import { ScorePicker } from "@niche/ui/score"
 import { createReview, uploadReviewPhotos, upsertPlace } from "@niche/database"
 import { SteamingCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
-import { APP_ID, HOME_PLACE_ID, formatScore } from "@/lib/brew"
-
-const TASTING_NOTES = ["silky", "nutty", "bright", "chocolatey", "fruity", "floral", "bold", "smooth", "syrupy", "clean"] as const
-
-// Drink types we recognise in the name, used for category (and the no-photo doodle).
-const CATEGORIES = [
-  "flat white", "pour over", "cold brew", "cortado", "cappuccino", "latte", "espresso",
-  "americano", "macchiato", "mocha", "aeropress", "filter", "matcha", "gibraltar",
-] as const
-
-function inferCategory(drink: string) {
-  const text = drink.toLowerCase()
-  return CATEGORIES.find(c => text.includes(c)) ?? null
-}
+import { TastingNotes } from "./TastingNotes"
+import { APP_ID, HOME_PLACE, formatScore, inferCategory } from "@/lib/brew"
 
 export interface RecentPlace extends PickedPlace { id: string }
 
@@ -68,8 +56,6 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
     if (!initialPlace) { setCafe(""); setPlace(null) }
   }
 
-  const toggleTag = (t: string) => setTags(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
-
   const submit = () => {
     if (!drink.trim()) { setError("What did you drink?", "drink"); return }
     if (!atHome && !cafe.trim()) { setError("Where was it? Pick a café, or “at home”.", "cafe"); return }
@@ -89,7 +75,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         // saved as-is (and matched by name next time).
         const typedName = cafe.trim()
         const chosen: PickedPlace = atHome
-          ? { name: "Brewed at home", address: "", city: "home", state: "home", country: "", lat: 0, lng: 0, google_place_id: HOME_PLACE_ID }
+          ? HOME_PLACE
           : place && place.name === typedName
             ? place
             : { name: typedName, address: "", city: "", state: "", country: "", lat: 0, lng: 0, google_place_id: null }
@@ -196,14 +182,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           {error?.at === "how" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
         </div>
 
-        <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-          <legend className="t-label" style={{ marginBottom: 10 }}>tasted like</legend>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {TASTING_NOTES.map(t => (
-              <button key={t} type="button" className="pill" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>
-            ))}
-          </div>
-        </fieldset>
+        <TastingNotes value={tags} onChange={setTags} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <label htmlFor="note" className="t-label">a note to future you</label>

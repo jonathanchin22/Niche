@@ -1,5 +1,5 @@
 import { byScore } from "./ranking"
-import type { AppId, FeedItem, Place, PaginatedResponse, Review, MapPin, SearchResult } from "@niche/shared-types"
+import type { AppId, BobaTasteAttributes, FeedItem, Place, PaginatedResponse, Review, MapPin, SearchResult } from "@niche/shared-types"
 
 type SupabaseClient = any
 
@@ -555,7 +555,8 @@ export async function updateReview(
     review_id: string
     /** The author: only your own reviews can be changed (the database enforces it too). */
     user_id: string
-    updates: { item_name?: string | null; score?: number; body?: string | null; note?: string | null; tags?: string[]; image_urls?: string[] }
+    updates: { item_name?: string | null; score?: number; body?: string | null; note?: string | null; tags?: string[]; image_urls?: string[]
+      place_id?: string; category?: string | null; toppings?: string[]; taste_attributes?: Partial<BobaTasteAttributes> | null }
   }
 ) {
   const { body, note, ...restUpdates } = updates

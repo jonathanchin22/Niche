@@ -5,18 +5,23 @@ import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
-import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, removeReviewPhotos, updateReview, uploadReviewPhotos } from "@niche/database"
+import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, removeReviewPhotos, updateReview, uploadReviewPhotos, upsertPlace } from "@niche/database"
 import { ConfirmSheet } from "@niche/ui/feel"
-import { EditReview, compressPhoto, type ReviewEdit, type ReviewPhoto } from "@niche/ui/review"
+import { compressPhoto, type ReviewPhoto } from "@niche/ui/review"
+import EditMine, { type MyEdit } from "@/components/review/EditMine"
 import { Avatar, BookmarkIcon, CheersIcon } from "@/components/ui/Primitives"
-import { APP_ID, timeAgo, type CupComment } from "@/lib/boba"
+import type { BobaTasteAttributes } from "@niche/shared-types"
+import { APP_ID, inferDrinkType, timeAgo, type CupComment } from "@/lib/boba"
+import { tasteOf } from "@/lib/order"
 
 interface Props {
   reviewId: string
   userId: string
   isOwn: boolean
   /** What its author can change. */
-  editable: ReviewEdit
+  editable: MyEdit
+  /** What's saved about the order, including what the edit form doesn't show. */
+  taste: Partial<BobaTasteAttributes> | null
   photos: string[]
   shareTitle: string
   initialCheers: number
@@ -80,7 +85,7 @@ export default function ReviewInteractions(props: Props) {
     }
   }
 
-  const saveEdit = async (updates: Partial<ReviewEdit>, photos: ReviewPhoto[] | null) => {
+  const saveEdit = async (changes: Partial<MyEdit>, photos: ReviewPhoto[] | null) => {
     const supabase = createClient()
     let image_urls: string[] | undefined
     if (photos) {
@@ -88,9 +93,19 @@ export default function ReviewInteractions(props: Props) {
       const urls = await uploadReviewPhotos(supabase, { app_id: APP_ID, user_id: userId, photos: await Promise.all(added.map(f => compressPhoto(f))) })
       image_urls = photos.map(p => (p.file ? urls[added.indexOf(p.file)]! : p.url))
     }
+    const { place, sugar: _sugar, ice: _ice, ...fields } = changes
+    const now = { ...props.editable, ...changes }
+    const kind = changes.item_name ? inferDrinkType(changes.item_name) : props.taste?.drink_type ?? null
+    const reordered = "sugar" in changes || "ice" in changes || !!changes.item_name
+    const updates = {
+      ...fields,
+      ...(changes.item_name ? { category: kind } : {}),
+      ...(reordered ? { taste_attributes: tasteOf(props.taste, { sugar: now.sugar, ice: now.ice, kind }) } : {}),
+      ...(place ? { place_id: (await upsertPlace(supabase, { app_id: APP_ID, ...place, foursquare_id: null, cover_image_url: null })).id } : {}),
+    }
     await updateReview(supabase, { review_id: reviewId, user_id: userId, updates: { ...updates, ...(image_urls ? { image_urls } : {}) } })
     if (image_urls) await removeReviewPhotos(supabase, { user_id: userId, urls: props.photos.filter(url => !image_urls.includes(url)) }).catch(() => {})
-    track("cup_edited", { score_changed: updates.score != null, note_changed: "note" in updates })
+    track("cup_edited", { score_changed: changes.score != null, note_changed: "note" in changes, place_changed: !!place })
     router.refresh()
   }
 
@@ -150,7 +165,7 @@ export default function ReviewInteractions(props: Props) {
           </svg>
         </button>
       </div>
-      {editing && <EditReview review={props.editable} photos={props.photos} onSave={saveEdit} onClose={() => setEditing(false)} />}
+      {editing && <EditMine review={props.editable} photos={props.photos} onSave={saveEdit} onClose={() => setEditing(false)} />}
       {error && <p role="alert" className="t-meta" style={{ padding: "10px 24px 0" }}>{error}</p>}
       {copied && <p role="status" className="t-meta" style={{ padding: "10px 24px 0" }}>Link copied.</p>}
 
