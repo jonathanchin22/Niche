@@ -9,7 +9,7 @@
 .pm-glow::before, .pm-glow::after { content: ""; position: absolute; top: 50%; left: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: currentColor; opacity: 0; pointer-events: none; animation: pm-glow 2.8s ease-out infinite; }
 .pm-glow::after { animation-delay: 1.4s; }
 /* Names: hidden until there's room, then on the side that has it (names.ts works out the same boxes). */
-.pm-name { position: absolute; top: 50%; left: 50%; visibility: hidden; pointer-events: none; white-space: nowrap; font: 600 12.5px/1.2 var(--font-ui, system-ui); text-shadow: 0 0 2px var(--pm-halo), 0 0 2px var(--pm-halo), 0 0 3px var(--pm-halo), 0 0 4px var(--pm-halo), 0 0 5px var(--pm-halo); }
+.pm-name { position: absolute; top: 50%; left: 50%; visibility: hidden; pointer-events: none; white-space: nowrap; font: 500 11.5px/1.2 var(--font-ui, system-ui); text-shadow: 0 0 2px var(--pm-halo), 0 0 2px var(--pm-halo), 0 0 3px var(--pm-halo), 0 0 4px var(--pm-halo), 0 0 5px var(--pm-halo); }
 .pm-name-rated { font-size: 14.5px; font-weight: 700; }
 .pm-name[data-side="below"] { visibility: visible; transform: translate(-50%, calc(var(--pm-off) + 3px)); }
 .pm-name[data-side="above"] { visibility: visible; transform: translate(-50%, calc(-100% - var(--pm-off) - 3px)); }

@@ -14,11 +14,15 @@ export interface NamedPin {
   rank: number
 }
 
-interface Box { left: number; right: number; top: number; bottom: number }
+export interface Box { left: number; right: number; top: number; bottom: number }
 export interface Obstacle { x: number; y: number; r: number }
 
 const SIDES: Side[] = ["below", "right", "left", "above"]
 const GAP = 3
+/** Room kept between names, across and down, so they read one at a time. */
+const AIR = { x: 14, y: 12 }
+/** Names may sit this close to another pin. */
+const SNUG = { x: 3, y: 1 }
 
 /** Where a name's box goes for a side (the CSS in places-map.css does the same). */
 export function nameBox({ x, y, r, w, h }: Omit<NamedPin, "id" | "rank">, side: Side): Box {
@@ -28,27 +32,49 @@ export function nameBox({ x, y, r, w, h }: Omit<NamedPin, "id" | "rank">, side: 
   return { left: x - r - GAP - w, right: x - r - GAP, top: y - h / 2, bottom: y + h / 2 }
 }
 
-const overlaps = (a: Box, b: Box) => a.left < b.right + 3 && a.right > b.left - 3 && a.top < b.bottom + 1 && a.bottom > b.top - 1
+const overlaps = (a: Box, b: Box, room: { x: number; y: number }) => a.left < b.right + room.x && a.right > b.left - room.x && a.top < b.bottom + room.y && a.bottom > b.top - room.y
 
 /**
  * As many names as fit: each tries below, right, left, then above its pin, and
- * is left out if it would run into another name, cover a pin or leave the
- * screen. Most important first, so crowding hides the least important names.
+ * is left out if it would crowd another name, cover a pin, leave the screen or
+ * go under what covers its top and bottom. Most important first, so crowding hides the least important names.
  */
-export function placeNames(pins: readonly NamedPin[], obstacles: readonly Obstacle[], screen: { width: number; height: number }): Map<string, Side> {
+export function placeNames(pins: readonly NamedPin[], obstacles: readonly Obstacle[], screen: { width: number; height: number; coveredAbove?: number; coveredBelow?: number }): Map<string, Side> {
   const placed = new Map<string, Side>()
   const names: Box[] = []
   const marks: Box[] = obstacles.map(o => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r }))
-  const onScreen = (b: Box) => b.left >= 2 && b.right <= screen.width - 2 && b.top >= 2 && b.bottom <= screen.height - 2
+  const onScreen = (b: Box) => b.left >= 2 && b.right <= screen.width - 2 && b.top >= 2 + (screen.coveredAbove ?? 0) && b.bottom <= screen.height - 2 - (screen.coveredBelow ?? 0)
   for (const p of [...pins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1))) {
     if (p.x < -p.r || p.y < -p.r || p.x > screen.width + p.r || p.y > screen.height + p.r) continue
     const side = SIDES.find(s => {
       const box = nameBox(p, s)
-      return onScreen(box) && !names.some(n => overlaps(box, n)) && !marks.some(m => overlaps(box, m))
+      return onScreen(box) && !names.some(n => overlaps(box, n, AIR)) && !marks.some(m => overlaps(box, m, SNUG))
     }) ?? (p.rank === 0 ? "below" : null)
     if (!side) continue
     placed.set(p.id, side)
     names.push(nameBox(p, side))
   }
   return placed
+}
+
+/** A shop's name without the city it's in, which the map already shows: "Ding Tea - Tustin" in Tustin is "Ding Tea". */
+export function shortName(name: string, city?: string | null): string {
+  const town = city?.trim().toLowerCase()
+  if (!town || !name.toLowerCase().endsWith(town)) return name
+  const before = name.slice(0, -town.length)
+  const rest = before.replace(/[\s\-–—,|@(]+$/, "")
+  // "Irvine" alone is its name, and "Newtustin" isn't "New" in Tustin.
+  return rest && rest !== before ? rest : name
+}
+
+/** Square tiles of `size` covering the boxes, by their centres: what the base map's own names keep clear of. */
+export function tilesOver(boxes: readonly Box[], size: number): { x: number; y: number }[] {
+  return boxes.flatMap(b => {
+    const across = Math.max(1, Math.ceil((b.right - b.left) / size))
+    const down = Math.max(1, Math.ceil((b.bottom - b.top) / size))
+    return Array.from({ length: across * down }, (_, i) => ({
+      x: b.left + ((i % across) + 0.5) * ((b.right - b.left) / across),
+      y: b.top + (Math.floor(i / across) + 0.5) * ((b.bottom - b.top) / down),
+    }))
+  })
 }
