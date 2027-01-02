@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import {
-  APPS, BOBA_EXPORT_NAMES, REGIONS, asRow, batches, osmPlaces, overpassTileQuery, overturePlaces, tiles,
+  APPS, BOBA_EXPORT_NAMES, REGIONS, asRow, batches, closures, osmPlaces, overpassTileQuery, overturePlaces, tiles,
 } from "./lib.mjs"
 
 const { values: args } = parseArgs({
@@ -104,7 +104,12 @@ if (!args.osm) writeFileSync(join(args.out, "osm.json"), JSON.stringify(osm.elem
 const overture = args.overture ? JSON.parse(readFileSync(args.overture, "utf8")) : []
 if (!args.overture) console.warn("no --overture export given: importing OpenStreetMap only")
 
-const summary = { region: region.label, osmTilesFailed: osm.failed, apps: {} }
+// Places already imported from Overture that it now lists as closed for good, or open after all.
+const listings = closures(overture)
+const statusChanged = !dryRun && overture.length ? await rpc("sync_listed_closed", { p_closed: listings.closed, p_open: listings.open }) : 0
+console.log(`${listings.closed.length} listed as closed; ${statusChanged} of ours changed`)
+
+const summary = { region: region.label, osmTilesFailed: osm.failed, statusChanged, apps: {} }
 for (const app of Object.keys(APPS)) {
   const fromOsm = osmPlaces(app, osm.elements, region.box)
   const fromOverture = overturePlaces(app, overture, region.box)

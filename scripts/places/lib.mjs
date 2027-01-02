@@ -175,6 +175,12 @@ export function overturePlaces(app, all, box) {
   return dedupe(places)
 }
 
+/** Which Overture listings say a place has closed for good, and which say it's open, as our ids. Listings that don't say are left out. */
+export function closures(all) {
+  const ids = status => all.filter(p => p.operating_status === status).map(p => `ovm_${p.id}`)
+  return { closed: ids("permanently_closed"), open: ids("open") }
+}
+
 /** Split into batches of at most `size` (import_places() takes 500 at most). */
 export function batches(rows, size = 250) {
   const out = []

@@ -50,3 +50,4 @@
 @keyframes mh-rise { from { transform: translateY(60px); opacity: 0; } }
 @keyframes mh-drop { from { transform: translateY(-20px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mh *, .mh *::before { animation: none; } }
+.mh-undo { min-height: 32px; padding: 0 6px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

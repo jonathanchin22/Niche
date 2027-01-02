@@ -34,3 +34,11 @@ export async function signInAs(context: BrowserContext, who: keyof typeof USERS)
     path: "/",
   }])
 }
+
+// Around Sightglass; the fake server serves e2e/scripts/overpass-fixture.json for this area.
+export const HERE = { latitude: 37.7766, longitude: -122.4086, accuracy: 20 }
+
+export async function allowLocation(context: BrowserContext) {
+  await context.grantPermissions(["geolocation"])
+  await context.setGeolocation(HERE)
+}

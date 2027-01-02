@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { areaZoom, introReach, zoomToFit } from "../map/intro"
 import PlacesMap, { type Bounds, type MapCamera, type MapPin } from "../map/PlacesMap"
 import type { MapTheme } from "../map/theme"
+import PlaceClosed from "../place/PlaceClosed"
 import "./home.css"
 import { isRated, rankPlaces } from "./rank"
 import { firstOpen, readHome, writeHome } from "./state"
@@ -69,6 +70,8 @@ export interface MapHomeProps<P extends HomePlace, F> {
   addHref: (name: string) => string
   logHref: (place: P) => string
   onOpen: (href: string) => void
+  /** Says a place has closed (true), or takes that back (null). Resolves to whether it now counts as closed. */
+  sayClosed: (place: P, closed: boolean | null) => Promise<boolean>
   /** Where the map opens for someone who keeps their location to themselves. */
   fallback: LatLng & { name: string }
   /** More ways to browse, under the list. */
@@ -80,7 +83,7 @@ const START_ZOOM = 16.3
 const MIN_LOAD_ZOOM = 8
 /** The floating menu, and the card above it. */
 const MENU_PX = 96
-const CARD_PX = 190
+const CARD_PX = 234
 
 const metres = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`)
 const score = (n: number) => (n >= 9.95 ? "10" : n.toFixed(1))
@@ -114,6 +117,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   const [query, setQuery] = useState("")
   const [entered, setEntered] = useState(0)
   const [greeting, setGreeting] = useState(false)
+  const [gone, setGone] = useState<P | null>(null)
   const [area, setArea] = useState<HomeArea | null>(null)
   const [focus, setFocus] = useState<{ lat: number; lng: number; zoom: number } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -244,7 +248,17 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
     return () => clearTimeout(t)
   }, [greeting])
   const unavailable = useCallback(() => { setNoMap(true); setView("list"); setPhase("ready") }, [])
-  const select = useCallback((id: string | null) => { setGreeting(false); setSelectedId(id) }, [])
+  const select = useCallback((id: string | null) => { setGreeting(false); setGone(null); setSelectedId(id) }, [])
+  const closeFor = (p: P) => {
+    setKnown(prev => new Map([...prev].filter(([id]) => id !== p.id)))
+    setSelectedId(null)
+    setGone(p)
+  }
+  const bringBack = async (p: P) => {
+    if (await props.sayClosed(p, null).catch(() => true)) return
+    add([p])
+    select(p.id)
+  }
 
   const goToArea = async (a: HomeArea) => {
     searchBox.current?.blur()
@@ -350,6 +364,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           {problem && <p className="mh-note" role="status">Couldn’t load {copy.place[1]} just now. Move the map to try again.</p>}
           {!problem && !selected && !greeting && empty && !filter && (loading || total) && <p className="mh-note" role="status">{loading ? `Finding ${copy.place[1]}${areaShown ? ` in ${areaShown.name}` : ""}…` : `No ${copy.place[1]} here yet. Try zooming out.`}</p>}
           {!problem && !selected && !greeting && !empty && total && total.all > total.shown && <p className="mh-note">Showing {total.shown} of {total.all}. Zoom in for the rest.</p>}
+          {gone && !selected && <p className="mh-note" role="status">{gone.name} is off the map. Thanks! <button type="button" className="mh-undo" onClick={() => void bringBack(gone)}>undo</button></p>}
           {selected ? (
             <article className="mh-card" aria-label={selected.name}>
               <button type="button" className="mh-head" onClick={() => onOpen(signedIn ? `/place/${selected.id}` : signInHref)}>
@@ -367,6 +382,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(props.logHref(selected))}>{copy.logHere}</button></>
                   : <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(signInHref)}>sign in to see more</button>}
               </div>
+              {signedIn && <PlaceClosed key={selected.id} name={selected.name} closed={false} said={null} onSay={c => props.sayClosed(selected, c)} onClosed={() => closeFor(selected)} />}
             </article>
           ) : greeting && (
             <div className="mh-card mh-hello" role="status">

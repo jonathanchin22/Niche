@@ -601,6 +601,7 @@ export async function getMapPins(
     .lte("lat", bounds.north)
     .gte("lng", bounds.west)
     .lte("lng", bounds.east)
+    .eq("closed", false)
     .limit(50)
 
   if (error) throw error
@@ -1246,6 +1247,7 @@ export async function getFriendsLovedPlaces(
     .select("*")
     .eq("app_id", app_id)
     .gt("review_count", 0)
+    .eq("closed", false)
     // Skip each app's shared "at home" place ("brew_home", "boba_home"). A plain
     // .neq() would also drop places whose google_place_id is NULL.
     .or("google_place_id.is.null,google_place_id.not.like.*_home")
@@ -1402,3 +1404,4 @@ export * from "./big-chains"
 export * from "./home-marks"
 export * from "./areas"
 export * from "./area-search"
+export * from "./closed"

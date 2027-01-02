@@ -1,11 +1,12 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
-import { getFirstLog, getFollowing, getPlaceById, getPlaceReviews, getShopLogs } from "@niche/database"
+import { getFirstLog, getFollowing, getMyClosedReport, getPlaceById, getPlaceReviews, getShopLogs } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import BackButton from "@/components/ui/BackButton"
 import PlaceMapCard from "@/components/map/PlaceMapCard"
 import PinPlaceButton from "@/components/map/PinPlaceButton"
+import ClosedReport from "@/components/place/ClosedReport"
 import { CupTile, PlusIcon, SectionHeading } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, type Cup, type Person } from "@/lib/boba"
 import { buildShopMenu } from "@/lib/toppings"
@@ -14,11 +15,12 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
   const { supabase, user } = await getServerSession()
   if (!user) return null
 
-  const [place, items, following, firstLog] = await Promise.all([
+  const [place, items, following, firstLog, saidClosed] = await Promise.all([
     getPlaceById(supabase, params.id),
     getPlaceReviews(supabase, { place_id: params.id, limit: 60 }),
     getFollowing(supabase, user.id),
     getFirstLog(supabase, params.id).catch(() => null),
+    getMyClosedReport(supabase, params.id, user.id),
   ])
   if (!place) notFound()
 
@@ -91,6 +93,7 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
         <Link href={`/log?place=${place.id}`} className="btn btn-primary" style={{ padding: 0 }}><PlusIcon size={14} />{firstSip ? "log the first sip" : "log a drink here"}</Link>
         <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ padding: 0 }}>directions ↗</a>
       </div>
+      {place.closed && <p className="t-meta" style={{ padding: "14px 24px 0", fontSize: 14 }}>This shop has closed for good.</p>}
 
       {firstSip && (
         <section style={{ margin: "26px 24px 0", padding: "20px", border: "1.5px dashed var(--c-rule)", borderRadius: 18, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -139,6 +142,9 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
         </section>
       )}
 
+      <div style={{ padding: "26px 24px 0" }}>
+        <ClosedReport id={place.id} name={place.name} closed={!!place.closed} said={saidClosed} />
+      </div>
     </AppShell>
   )
 }

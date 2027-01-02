@@ -9,7 +9,8 @@
     "./map": "./src/map/index.ts",
     "./score": "./src/score/index.ts",
     "./home": "./src/home/index.ts",
-    "./review": "./src/review/index.ts"
+    "./review": "./src/review/index.ts",
+    "./place": "./src/place/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

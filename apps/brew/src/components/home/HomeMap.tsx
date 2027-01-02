@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import {
-  isBigCoffeeChain, distanceMetres, findAreas, findKnownCities, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, searchPlacesByName, typedCity,
+  isBigCoffeeChain, distanceMetres, findAreas, findKnownCities, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, sayPlaceClosed, searchPlacesByName, typedCity,
   type CatalogPlace, type FoundPlace, type HomeMarks, type LatLng,
 } from "@niche/database"
 import { MapHome, type HomeCopy } from "@niche/ui/home"
@@ -45,7 +45,7 @@ async function find(query: string, from: LatLng | null) {
     searchPlaces(supabase, { app_id: APP_ID, query }).catch(() => []),
     findKnownCities(supabase, { app_id: APP_ID, query, noun: COPY.place }).catch(() => []),
   ])
-  const places = ours.filter(p => !isHomePlace(p)).map((p): CatalogPlace => {
+  const places = ours.filter(p => !p.closed && !isHomePlace(p)).map((p): CatalogPlace => {
     const at = { lat: Number(p.lat), lng: Number(p.lng) }
     return {
       id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", ...at,
@@ -90,6 +90,7 @@ export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks:
       words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
       locate={getCurrentPosition} load={load} find={find} findNew={findNew} findArea={findArea} openFound={openFound}
       addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
+      sayClosed={(p, closed) => sayPlaceClosed(createClient(), p.id, closed)}
       fallback={FALLBACK} more={{ href: "/explore", label: "browse by drink, and your firsts" }}
     />
   )
