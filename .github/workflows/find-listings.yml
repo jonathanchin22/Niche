@@ -1,0 +1,24 @@
+name: Find listings (temporary, read only)
+on:
+  push:
+    branches: [claude/find-listings]
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q duckdb
+      - run: |
+          python3 scripts/overture/export.py --release latest --countries US,CA --names '^synonym|escape.*(caf|coffee|lab)|citizens of chelsea|^citizens$' --out o.json
+          python3 - <<'PY'
+          import json, re
+          for p in json.load(open('o.json')):
+              if re.search(r'^synonym|escape.*(caf|coffee|lab)|citizens', p['name'] or '', re.I) and p['state'] in ('CA-ON','CA-QC','US-NY','US-CA'):
+                  print('FOUND', json.dumps({k: p[k] for k in ('id','name','category','confidence','operating_status','address','city','state','lat','lng')}, ensure_ascii=False))
+          PY
+          curl -sS -A 'NicheApp/1.0 place import (+https://github.com/jonathanchin22/Niche)' https://overpass-api.de/api/interpreter --data-urlencode 'data=[out:json][timeout:90];(nwr["name"~"^synonym",i](43.1,-80.1,43.4,-79.6);nwr["name"~"escape",i]["amenity"](45.4,-73.75,45.6,-73.45);nwr["name"~"escape",i]["shop"](45.4,-73.75,45.6,-73.45);nwr["name"~"citizens of chelsea",i](40.6,-74.1,40.9,-73.8););out tags center;' | python3 -c "
+          import json,sys
+          for e in json.load(sys.stdin)['elements']: print('FOUND osm', json.dumps(e, ensure_ascii=False))"
