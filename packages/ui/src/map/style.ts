@@ -136,10 +136,10 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
         paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.5, "text-opacity": 0.85 },
       },
       {
-        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 11, maxzoom: 16,
+        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: ((globalThis as any).V ?? {}).hoodFrom ?? 11, maxzoom: 16,
         filter: classIn(["suburb", "neighbourhood", "quarter"]),
-        layout: { "text-field": ["get", "name"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10.5, 15, 13], "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-max-width": 8 },
-        paint: { "text-color": theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.6 },
+        layout: { "text-field": ["get", "name"], "text-font": ((globalThis as any).V ?? {}).soft ? REGULAR : BOLD, "text-size": ((globalThis as any).V ?? {}).soft ? ["interpolate", ["linear"], ["zoom"], 11, 9.5, 15, 12] : ["interpolate", ["linear"], ["zoom"], 11, 10.5, 15, 13], "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-max-width": 8, "text-padding": ((globalThis as any).V ?? {}).soft ? 22 : 2 },
+        paint: { "text-color": ((globalThis as any).V ?? {}).soft ?? theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": ((globalThis as any).V ?? {}).soft ? 1 : 1.6 },
       },
       {
         id: "place-town", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8, maxzoom: 14,

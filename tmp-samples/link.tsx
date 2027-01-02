@@ -1,0 +1,1 @@
+import React from "react";export default ({href,children,...p}:any)=><a href={href} {...p}>{children}</a>

@@ -119,6 +119,7 @@ function bubbleElement(pin: MapPin) {
 function nameElement(name: string, theme: MapTheme, rated: boolean) {
   const label = document.createElement("span")
   label.className = rated ? "pm-name pm-name-rated" : "pm-name"
+  if (((globalThis as any).V ?? {}).clean) name = name.replace(/\s*[-–—]\s*(Irvine|Tustin|Santa Ana|South Coast|Housemade Boba)$/i, "").replace(/ (Irvine|Santa Ana)$/i, "")
   label.textContent = name.length > 24 ? `${name.slice(0, 23).trim()}…` : name
   label.style.color = theme.name ?? theme.label
   label.style.setProperty("--pm-halo", theme.halo)
@@ -273,7 +274,7 @@ export default function PlacesMap({
       if (m.kind !== "group") continue
       const { x, y } = pixel(map, m.at)
       obstacles.push({ x, y, r: m.r })
-      if (!opening.current && zoomNow >= namesFrom) named.push({ id, x, y, r: m.r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: 25 })
+      if (!opening.current && zoomNow >= namesFrom && !((globalThis as any).V ?? {}).bareGroups) named.push({ id, x, y, r: m.r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: 25 })
     }
     const sides = placeNames(named, obstacles, { width, height })
     for (const [id, m] of entries.current) m.label.dataset.side = sides.get(id) ?? ""

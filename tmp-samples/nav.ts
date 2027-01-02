@@ -1,0 +1,1 @@
+export const useRouter=()=>({push(){},back(){}});export const usePathname=()=>"/"
