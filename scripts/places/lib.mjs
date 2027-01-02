@@ -141,6 +141,9 @@ export function overtureTags(p, app) {
   return tags
 }
 
+/** An Overture listing's state or province as its bare code: releases have written both "CA" and "US-CA". */
+const overtureState = p => (p.state ?? "").toUpperCase().replace(new RegExp(`^${p.country}-`), "")
+
 /**
  * Overture places → this app's relevant places in these states and provinces,
  * surest listing first. A listing with no state counts when its whole country
@@ -152,7 +155,7 @@ export function overturePlaces(app, all, regions) {
   const whole = new Set(Object.keys(SUBDIVISIONS).filter(c => SUBDIVISIONS[c].every(s => wanted.has(`${c}-${s}`))))
   const usable = all
     .filter(p => p.name && p.confidence >= MIN_CONFIDENCE && p.operating_status !== "permanently_closed")
-    .filter(p => wanted.has(`${p.country}-${p.state}`) || (!p.state && whole.has(p.country)))
+    .filter(p => wanted.has(`${p.country}-${overtureState(p)}`) || (!overtureState(p) && whole.has(p.country)))
     .sort((a, b) => b.confidence - a.confidence || String(a.id).localeCompare(String(b.id)))
   for (const p of usable) {
     const tags = overtureTags(p, app)
@@ -169,7 +172,7 @@ export function overturePlaces(app, all, regions) {
       name: p.name.trim().slice(0, 120),
       address: (p.address ?? "").trim(),
       city: titleCase(p.city),
-      state: p.state ?? "",
+      state: overtureState(p),
       country: p.country,
       lat: +Number(p.lat).toFixed(6),
       lng: +Number(p.lng).toFixed(6),

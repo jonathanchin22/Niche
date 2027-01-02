@@ -94,6 +94,20 @@ jobs:
         if: steps.secrets.outputs.skip != '1'
         run: node scripts/places/import.mjs --region "$REGION" --overture overture.json --out places-out ${DRY_RUN:+--dry-run}
 
+      - name: Temporary look at the data
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 - <<'PY'
+          import json, collections, re, glob
+          o = json.load(open('overture.json'))
+          print('LOOK states', collections.Counter((p['country'], p['state']) for p in o).most_common(25))
+          print('LOOK confidence', sum(p['confidence'] >= 0.6 for p in o), len(o))
+          want = re.compile(r'detour|^synonym|durand coffee|selo |phin coffee|escape coffee|the hub coffee|redshift|citizens of chelsea|auntea|little tea|teazzi|bako|desouro|mameya|kona lo|moongoat|stereoscope|delta cafe|pilot coffee', re.I)
+          for f in sorted(glob.glob('places-out/b*-*.json')):
+              for r in json.load(open(f)):
+                  if want.search(r[1]): print('LOOK', f[11:15], json.dumps(r[:7] + r[9:], ensure_ascii=False))
+          PY
+
       - name: Keep the batches
         if: always() && steps.secrets.outputs.skip != '1'
         uses: actions/upload-artifact@v4

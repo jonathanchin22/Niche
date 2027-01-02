@@ -129,6 +129,12 @@ test("Overture: only the states asked for; a listing with no state needs the who
   assert.deepEqual(names(CALIFORNIA), ["Portola Coffee"]) // California, not Canada
 })
 
+test("Overture: a state is the same place written CA or US-CA", () => {
+  const all = [ovm(1, "Portola Coffee", "coffee_shop", { state: "US-CA" }), ovm(2, "Pilot Coffee", "coffee_shop", { country: "CA", state: "CA-ON" })]
+  assert.deepEqual(overturePlaces("brew", all, CALIFORNIA).map(p => [p.name, p.state]), [["Portola Coffee", "CA"]])
+  assert.deepEqual(overturePlaces("brew", all, ONTARIO).map(p => [p.name, p.state]), [["Pilot Coffee", "ON"]])
+})
+
 test("Quebec's coffee words count: torréfacteur and brûlerie", () => {
   const quebec = { country: "CA", state: "QC" }
   const all = [ovm(1, "Torréfaction Saint-Laurent", "cafe", quebec), ovm(2, "Brûlerie du Quai", "cafe", quebec), ovm(3, "Chez Marcel", "cafe", quebec)]
