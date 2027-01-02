@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { INTRO_MS, areaZoom, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
-import { crowdedScores, scoreRadius } from "../src/map/cluster.ts"
+import { MAX_ROLL_PX, clearEdge, nestleScores, scoreRadius } from "../src/map/cluster.ts"
 import { nameBox, placeNames } from "../src/map/names.ts"
 import { rankPlaces } from "../src/home/rank.ts"
 
@@ -58,15 +58,45 @@ test("ranking: rated first, one lucky 10 doesn't beat twenty 9s, unrated chains 
   assert.deepEqual(ranked, ["Loved", "Lucky", "Rated Tims", "Near", "Starbucks"])
 })
 
-test("scores on the map never cover each other, and the one you picked always shows", () => {
-  for (let seed = 1; seed <= 100; seed++) {
+const scored = (id, x, y, score) => ({ id, x, y, score, r: scoreRadius(score) })
+
+test("scores never cover each other, none goes missing, and none strays far", () => {
+  for (let seed = 1; seed <= 200; seed++) {
     const r = rand(seed)
-    const pins = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, x: r() * 390, y: r() * 700, score: r() * 10 })).map(p => ({ ...p, r: scoreRadius(p.score) }))
-    const crowded = crowdedScores(pins, "s7")
-    const open = pins.filter(p => !crowded.has(p.id))
-    assert.ok(!crowded.has("s7"))
-    for (const a of open) for (const b of open) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r)
+    // From spread out to all in one spot.
+    const room = (seed % 20) / 19
+    const pins = Array.from({ length: 40 }, (_, i) => scored(`s${i}`, r() * 390 * room, r() * 700 * room, r() * 10))
+    const { at, folded } = nestleScores(pins, "s7")
+    assert.ok(at.has("s7"))
+    const open = pins.filter(p => at.has(p.id)).map(p => ({ ...p, ...at.get(p.id) }))
+    for (const a of open) for (const b of open) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 1e-6)
+    for (const p of pins) if (at.has(p.id)) assert.ok(Math.hypot(at.get(p.id).x - p.x, at.get(p.id).y - p.y) <= MAX_ROLL_PX)
+    for (const host of folded.keys()) assert.ok(at.has(host))
+    assert.deepEqual([...at.keys(), ...[...folded.values()].flat()].sort(), pins.map(p => p.id).sort())
   }
+})
+
+test("two rated neighbours both keep their score at any zoom, and the better one stays put", () => {
+  for (let apart = 0; apart <= 80; apart++) for (let turn = 0; turn < 12; turn++) {
+    const a = (turn * Math.PI) / 6
+    const { at, folded } = nestleScores([scored("seven", 200 + Math.cos(a) * apart, 300 + Math.sin(a) * apart, 7), scored("sevenfive", 200, 300, 7.5)], null)
+    assert.equal(folded.size, 0)
+    assert.deepEqual(at.get("sevenfive"), { x: 200, y: 300 })
+    assert.ok(at.has("seven"))
+  }
+})
+
+test("the +2 sits on the side away from the neighbours", () => {
+  const c = { x: 0, y: 0, r: 20 }
+  assert.ok(clearEdge(c, [{ x: 30, y: -30, r: 20 }]).y > 0)
+  assert.ok(clearEdge(c, [{ x: -41, y: 0, r: 20 }]).x > 0)
+  const alone = clearEdge(c, [])
+  assert.ok(alone.x > 0 && alone.y < 0)
+})
+
+test("picking a place that already shows doesn't shuffle the map", () => {
+  const pins = [scored("a", 100, 100, 9), scored("b", 110, 100, 8), scored("c", 95, 110, 7)]
+  assert.deepEqual(nestleScores(pins, "b"), nestleScores(pins, null))
 })
 
 test("a better score is never drawn smaller", () => {

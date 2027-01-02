@@ -8,16 +8,29 @@ _Status (January 2027): the first slice and the map home have shipped (see "Prog
 Home is now the map (`packages/ui/src/home`, used by both apps). New features belong on it or around it: the map and its cards, the list, Friends, +, You. Take the highest item that isn't done. Items marked with a pull request were built for the old screens: bring that work over instead of starting again.
 
 1. **Put logged places on the map.** Most early logs were typed in by hand and have no location, so their scores and words never show up at home (every brew café, and 7 boba shops). When someone opens one of their own logs, or that place's page, ask "where is this?" with map suggestions to pick from. Never guess a location.
-2. **Order it again** ([#27](https://github.com/jonathanchin22/Niche/pull/27)): one tap to log your usual. Both apps.
-3. **Invite links** ([#24](https://github.com/jonathanchin22/Niche/pull/24); #23 is an earlier duplicate): a friend's link that follows you both, and lands on a map where their places stand out.
-4. **Relevance.** Record when someone opens a place or taps its pin (place, app, day; counts only, no location), then rank by: logs and "want to try" first, recent and from friends above others, views a little. One function in `packages/ui/src/home/rank.ts`, with tests. Big chains stay last until people log there.
-5. **One line for your friends.** Ask for a short line when logging ("worth the line"), since these are the words that pop up in the opening. Keep the longer note optional.
-6. **A friend's latest, on the map.** Coming back to the map shows one new log from someone you follow beside its pin. At most one per visit.
-7. **Photos view.** A third view beside map and list: one drink per screen, from places in view, with "want to try" and "see the shop". Only once an area has about 10 photos.
-8. **Your taste** in You: brew's palate ([#28](https://github.com/jonathanchin22/Niche/pull/28); #25 is an earlier duplicate) and boba's sweet spot ([#29](https://github.com/jonathanchin22/Niche/pull/29)).
-9. **Trending.** A filter for places doing better than their own usual week, so small places can beat busy ones. Needs item 4, and about 30 logs a week in an area before it means anything; hide it where there's less.
+2. **Picked for you: a shockwave on the map.** One place a little way off that suits you sends out a slow wave, so there's a reason to scroll around. A little like Snap Map, only a little. Both apps.
+   - **The pick:** somewhere semi-nearby (about 2 to 15 km, tune it) that you haven't logged. Score it on your own logs (drinks, toppings, tags and `taste_attributes` you rate highly), other people's reviews there (`steadyScore`), and people you follow. One tested function beside `rank.ts`.
+   - **Say why, and only what's true:** "you love oolong, and people rate it here". With few logs of your own, say "well rated nearby". Where nobody has logged yet, say "nobody's tried this one, be the first"; never imply a match.
+   - **The look:** it must not read as the rings on places rated 8+ (`pm-glow`). One wide, slow wave that crosses the streets around it, then a rest of several seconds. If the pick is off screen, a small glow on that edge of the map points to it, and tapping it flies there.
+   - **Restraint:** one pick at a time, changing daily, quiet once opened or dismissed. It starts after the opening ends. With reduced motion, a still halo.
+   - **First slice:** works signed out and with few logs by using the honest fallbacks above. Gets much better after item 1.
+3. **Order it again** ([#27](https://github.com/jonathanchin22/Niche/pull/27)): one tap to log your usual. Both apps.
+4. **Invite links** ([#24](https://github.com/jonathanchin22/Niche/pull/24); #23 is an earlier duplicate): a friend's link that follows you both, and lands on a map where their places stand out.
+5. **Relevance.** Record when someone opens a place or taps its pin (place, app, day; counts only, no location), then rank by: logs and "want to try" first, recent and from friends above others, views a little. One function in `packages/ui/src/home/rank.ts`, with tests. Big chains stay last until people log there.
+6. **One line for your friends.** Ask for a short line when logging ("worth the line"), since these are the words that pop up in the opening. Keep the longer note optional.
+7. **A friend's latest, on the map.** Coming back to the map shows one new log from someone you follow beside its pin. At most one per visit.
+8. **Photos view.** A third view beside map and list: one drink per screen, from places in view, with "want to try" and "see the shop". Only once an area has about 10 photos.
+9. **Your taste** in You: brew's palate ([#28](https://github.com/jonathanchin22/Niche/pull/28); #25 is an earlier duplicate) and boba's sweet spot ([#29](https://github.com/jonathanchin22/Niche/pull/29)).
+10. **Trending.** A filter for places doing better than their own usual week, so small places can beat busy ones. Needs item 5, and about 30 logs a week in an area before it means anything; hide it where there's less.
 
 Keep: the opening stays under 6 seconds the first time and under 3 after that, can be skipped, and never blocks the map. People's notes and names are only shown to people who've joined.
+
+### Later, not for the weekly task: boosts for local shops
+Jon's idea for supporting local businesses and earning money: a shop pays to attract attention on the map for a while. Don't build it until Jon says so. Suggested rules to settle first:
+- Always labelled ("boosted"), with its own look. Never the shockwave from item 2 or the rings for high scores: those have to stay earned.
+- A boost buys attention only. It never changes a score, a review, the list order or who gets picked for you.
+- Independent shops only, a small number on screen at once, and only near the viewer.
+- Needs first: shops claiming their page, payments, and enough people in one area for a boost to be worth buying.
 
 ## Context
 brew and boba now work: redesigned UI, a friends feed, nearby cafés, a hardened database. But nothing brings people back after day one:
