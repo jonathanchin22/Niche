@@ -1,6 +1,6 @@
 -- ============================================================
 -- NICHE — A review can move to another shop
--- Migration: 020_review_changes_shop
+-- Migration: 021_review_changes_shop
 -- ============================================================
 -- Idempotent.
 -- As in migration 002, but when an edit moves a review to another place, the

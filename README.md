@@ -121,6 +121,7 @@ Production is up to date through `013` (applied September 2026). Recent ones:
   `import_overture_places()`).
 - `020_renamed_places.sql`: the import takes a shop's new name from the map. If people reviewed or saved
   the place and the name is entirely different, it's listed in the run's summary instead.
+- `021_review_changes_shop.sql`: when a review moves to another shop, the one it left recounts its score too.
 
 ### Place catalog and classification
 
