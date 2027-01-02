@@ -93,12 +93,12 @@ export default function ReviewInteractions(props: Props) {
       const urls = await uploadReviewPhotos(supabase, { app_id: APP_ID, user_id: userId, photos: await Promise.all(added.map(f => compressPhoto(f))) })
       image_urls = photos.map(p => (p.file ? urls[added.indexOf(p.file)]! : p.url))
     }
-    const { place, sugar: _sugar, ice: _ice, ...fields } = changes
+    const { place, item_name, score, note, tags, toppings } = changes
     const now = { ...props.editable, ...changes }
     const kind = changes.item_name ? inferDrinkType(changes.item_name) : props.taste?.drink_type ?? null
     const reordered = "sugar" in changes || "ice" in changes || !!changes.item_name
     const updates = {
-      ...fields,
+      item_name, score, note, tags, toppings,
       ...(changes.item_name ? { category: kind } : {}),
       ...(reordered ? { taste_attributes: tasteOf(props.taste, { sugar: now.sugar, ice: now.ice, kind }) } : {}),
       ...(place ? { place_id: (await upsertPlace(supabase, { app_id: APP_ID, ...place, foursquare_id: null, cover_image_url: null })).id } : {}),

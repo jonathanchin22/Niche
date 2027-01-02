@@ -11,7 +11,12 @@ export function tasteOf(
   before: Partial<BobaTasteAttributes> | null | undefined,
   { sugar, ice, kind }: { sugar: BobaSugarLevel | null; ice: BobaIceLevel | null; kind: BobaDrinkType | null },
 ): Partial<BobaTasteAttributes> | null {
-  const { sugar_level: _sugar, ice_level: _ice, drink_type: _kind, ...rest } = before ?? {}
-  const taste = { ...rest, ...(kind ? { drink_type: kind } : {}), ...(sugar != null ? { sugar_level: sugar } : {}), ...(ice ? { ice_level: ice } : {}) }
+  const taste = { ...before }
+  if (kind) taste.drink_type = kind
+  else delete taste.drink_type
+  if (sugar != null) taste.sugar_level = sugar
+  else delete taste.sugar_level
+  if (ice) taste.ice_level = ice
+  else delete taste.ice_level
   return Object.keys(taste).length > 0 ? taste : null
 }
