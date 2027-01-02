@@ -15,7 +15,7 @@ test("put a café on your list from the map, find it in your profile, and take i
   await page.getByRole("button", { name: /^Mill Coffee/ }).click()
   const card = page.getByRole("article", { name: "Mill Coffee" })
   await card.getByRole("button", { name: "want to try" }).click()
-  await expect(card.getByRole("button", { name: "on your list" })).toBeEnabled()
+  await expect(card.getByRole("button", { name: "on your list" })).toHaveAttribute("aria-busy", "false")
 
   // From a fresh start somewhere else, the filter still finds it.
   // Leave first: the map remembers where it is until you do.
@@ -30,7 +30,7 @@ test("put a café on your list from the map, find it in your profile, and take i
   await page.getByRole("list", { name: "Saved cafés" }).getByRole("link", { name: /Mill Coffee/ }).click()
   await expect(page).toHaveURL(/\/place\//)
   await page.getByRole("button", { name: "on your list" }).click()
-  await expect(page.getByRole("button", { name: "want to try" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "want to try" })).toHaveAttribute("aria-busy", "false")
   await page.goto("/profile?tab=try")
   await expect(page.getByText("nothing saved yet")).toBeVisible()
 })
