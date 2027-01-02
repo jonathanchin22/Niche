@@ -63,7 +63,7 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
         {hero
           ? <img src={hero} alt={place.name} style={{ width: "100%", height: 400, objectFit: "cover", background: "var(--c-tint)" }} />
           : <div aria-hidden="true" className="t-display" style={{ height: 300, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 160, fontStyle: "italic", color: "var(--c-mid)", background: "var(--c-tint)" }}>{place.name.trim()[0]?.toLowerCase()}</div>}
-        <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton fallback="/explore" /></div>
+        <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton fallback="/" /></div>
       </div>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 10, padding: "24px 24px 0" }}>

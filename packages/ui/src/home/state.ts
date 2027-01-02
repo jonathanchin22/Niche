@@ -1,0 +1,44 @@
+import type { MapCamera } from "../map/PlacesMap"
+
+/** How home looked, kept for the tab session so coming back from a shop lands on the same map. */
+export interface HomeState<P> {
+  savedAt: number
+  here: { lat: number; lng: number }
+  located: boolean
+  places: P[]
+  camera: MapCamera | null
+  selectedId: string | null
+  view: "map" | "list"
+}
+
+const FRESH_MS = 20 * 60 * 1000
+
+export function readHome<P>(key: string): HomeState<P> | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+    const state = JSON.parse(raw) as HomeState<P>
+    return Date.now() - state.savedAt < FRESH_MS ? state : null
+  } catch {
+    return null
+  }
+}
+
+export function writeHome<P>(key: string, state: Omit<HomeState<P>, "savedAt">) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ ...state, savedAt: Date.now() }))
+  } catch {
+    // Private mode or storage full: coming back starts afresh.
+  }
+}
+
+/** True the first time it's asked on this device. */
+export function firstOpen(key: string): boolean {
+  try {
+    if (localStorage.getItem(key)) return false
+    localStorage.setItem(key, "1")
+    return true
+  } catch {
+    return true
+  }
+}

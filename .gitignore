@@ -45,3 +45,4 @@ supabase/.branches
 
 # TypeScript incremental build info
 *.tsbuildinfo
+e2e/screens/

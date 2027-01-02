@@ -29,17 +29,6 @@ export function timeAgo(date: string) {
     .replace(/ days?/, "d").replace(/ months?/, "mo").replace(/ years?/, "y") + " ago"
 }
 
-/** The home screen is an "issue": no. 1 on the day you joined, counting up daily. */
-export function issueNumber(joinedAt: string | null | undefined, now = new Date()) {
-  if (!joinedAt) return 1
-  const days = Math.floor((now.getTime() - new Date(joinedAt).getTime()) / 86_400_000)
-  return Math.max(1, days + 1)
-}
-
-export function issueDate(now = new Date()) {
-  return now.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }).toLowerCase().replace(",", "")
-}
-
 // ─── Shapes the brew screens read ─────────────────────────────────────────────
 // The shared database package returns loosely-typed rows; these describe what
 // its brew queries actually select (see REVIEW_CARD_SELECT in @niche/database).

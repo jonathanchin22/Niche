@@ -13,15 +13,6 @@ export function Wordmark({ size = 28 }: { size?: number }) {
   )
 }
 
-export function Masthead({ sip, date }: { sip: number; date: string }) {
-  return (
-    <header style={{ height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 20px 0" }}>
-      <Wordmark />
-      <span className="t-label">sip no. {sip} · {date}</span>
-    </header>
-  )
-}
-
 const COVER_CAPTION = { today: "sip of the day", week: "sip of the week", earlier: "from the archive" } as const
 
 /** The featured sip, set like a magazine cover: photo, then the order and the score. */

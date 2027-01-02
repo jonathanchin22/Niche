@@ -1,0 +1,51 @@
+/* The map home. Colours and type come from the app's own variables (globals.css). */
+.mh { position: relative; height: 100svh; overflow: hidden; background: var(--c-bg); --mh-go: var(--c-jade, var(--c-ink)); }
+.mh button { cursor: pointer; font-family: inherit; }
+.mh-blank { position: absolute; inset: 0; display: grid; place-items: center; background: var(--mh-land, var(--c-tint)); }
+.mh-dot { width: 22px; height: 22px; border-radius: 50%; background: #2f7de1; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .3); position: relative; }
+.mh-dot::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: #2f7de1; opacity: .4; animation: mh-ping 1.8s ease-out infinite; z-index: -1; }
+.mh-sheet { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 24px 108px; display: grid; gap: 12px; background: var(--c-bg); border-radius: 28px 28px 0 0; box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, .45); animation: mh-rise .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+.mh-sheet h1 { font-size: 40px; }
+.mh-quietlink { min-height: 44px; width: 100%; background: none; border: 0; color: var(--c-mid); font-size: 15px; }
+.mh-status { position: absolute; left: 0; right: 0; top: calc(50% + 46px); text-align: center; color: var(--c-mid); font-size: 15px; }
+.mh-skip { position: absolute; right: 10px; bottom: 100px; z-index: 6; height: 44px; padding: 0 16px; background: none; border: 0; color: var(--c-mid); font-weight: 600; font-size: 14px; }
+.mh-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 8; padding: max(14px, env(safe-area-inset-top)) 14px 20px; display: grid; gap: 9px; background: linear-gradient(var(--mh-land, var(--c-bg)) 55%, transparent); pointer-events: none; animation: mh-drop .5s backwards; }
+.mh-bar > * { pointer-events: auto; }
+.mh-solid { background: linear-gradient(var(--c-bg) 84%, transparent); }
+.mh-row { display: flex; gap: 8px; }
+.mh-search { flex: 1; min-width: 0; height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid var(--c-rule); background: var(--c-paper); color: var(--c-ink); font: 16px var(--font-ui); -webkit-appearance: none; appearance: none; }
+.mh-seg { display: flex; padding: 4px; border-radius: 23px; border: 1px solid var(--c-rule); background: var(--c-paper); }
+.mh-seg button { min-width: 48px; height: 36px; padding: 0 11px; border: 0; border-radius: 18px; background: none; color: var(--c-mid); font-size: 14px; font-weight: 500; }
+.mh-seg button[aria-pressed="true"], .mh-chips button[aria-pressed="true"] { background: var(--mh-go); border-color: var(--mh-go); color: #fff; }
+.mh-chips { display: flex; gap: 7px; overflow-x: auto; margin: 0 -14px; padding: 0 14px; }
+.mh-chips button { flex: none; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--c-rule); background: var(--c-paper); color: var(--c-ink); font-size: 14px; }
+.mh-chips .mh-dashed { border-style: dashed; border-color: var(--c-subtle); }
+.mh-page { position: absolute; inset: 0; z-index: 7; overflow-y: auto; padding: 132px 20px 130px; background: var(--c-bg); }
+.mh-results { padding-top: 76px; }
+.mh-page h1 { font-size: 40px; margin: 4px 0 14px; }
+.mh-page ul { list-style: none; }
+.mh-li { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 12px 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--c-rule); }
+.mh-li .t-score { margin-left: auto; font-size: 30px; }
+.mh-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mh-what b { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.mh-what > span { font-size: 14px; color: var(--c-mid); line-height: 1.35; }
+.mh-what > .mh-said { font-size: 20px; color: var(--c-ink); line-height: 1.1; }
+.mh-gap { margin-top: 24px; }
+.mh-page .btn.mh-gap { width: 100%; }
+.mh-foot { position: absolute; left: 12px; right: 12px; bottom: 92px; z-index: 6; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.mh-foot > * { pointer-events: auto; }
+.mh-note { padding: 7px 14px; border-radius: 16px; background: var(--c-paper); color: var(--c-mid); font-size: 13px; box-shadow: 0 2px 9px rgba(0, 0, 0, .1); }
+.mh-card { width: 100%; padding: 14px; border-radius: 24px; background: var(--c-paper); border: 1px solid var(--c-rule); box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .28); display: grid; gap: 10px; animation: mh-rise .35s cubic-bezier(.2, .9, .3, 1) backwards; }
+.mh-hello { display: flex; align-items: center; gap: 12px; }
+.mh-hello .btn { margin-left: auto; flex: none; }
+.mh-head { display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; background: none; border: 0; }
+.mh-big { margin-left: auto; font-size: 42px; color: var(--mh-go); }
+.mh-words { font-size: 24px; line-height: 1.1; padding: 0 4px; }
+.mh-words:empty { display: none; }
+.mh-cup { flex: none; line-height: 0; }
+.mh-two { display: flex; gap: 8px; }
+.mh-two .btn { flex: 1; padding: 0 8px; }
+@keyframes mh-ping { to { transform: scale(4); opacity: 0; } }
+@keyframes mh-rise { from { transform: translateY(60px); opacity: 0; } }
+@keyframes mh-drop { from { transform: translateY(-20px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mh *, .mh *::before { animation: none; } }
