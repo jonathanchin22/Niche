@@ -119,6 +119,8 @@ Production is up to date through `013` (applied September 2026). Recent ones:
 - `019_places_by_country.sql`: every place's real country (they were all saved as `US`), and the
   import by state, province and country (replaces `mark_region_seeded()` and
   `import_overture_places()`).
+- `020_renamed_places.sql`: the import takes a shop's new name from the map. If people reviewed or saved
+  the place and the name is entirely different, it's listed in the run's summary instead.
 
 ### Place catalog and classification
 

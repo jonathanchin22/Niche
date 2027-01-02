@@ -113,14 +113,15 @@ const summary = { region: args.region, osmFailed: osm.failed, statusChanged, app
 for (const app of Object.keys(APPS)) {
   const fromOsm = osmPlaces(app, osm.elements)
   const fromOverture = overturePlaces(app, overture, regions)
-  const result = { osm: fromOsm.length, overture: fromOverture.length, added: 0, already_imported: 0, duplicates: 0, invalid: 0 }
+  const result = { osm: fromOsm.length, overture: fromOverture.length, added: 0, already_imported: 0, duplicates: 0, invalid: 0, renamed: 0, held: [] }
   // OpenStreetMap first: a café both list keeps its OpenStreetMap entry.
   const all = [...batches(fromOsm.map(asRow)), ...batches(fromOverture.map(asRow))]
   all.forEach((rows, i) => writeFileSync(join(args.out, `${app}-${String(i + 1).padStart(3, "0")}.json`), JSON.stringify(rows)))
   if (!dryRun) {
     for (const rows of all) {
       const r = await rpc("import_places", { p_app_id: app, p_rows: rows })
-      for (const k of ["added", "already_imported", "duplicates", "invalid"]) result[k] += r[k] ?? 0
+      for (const k of ["added", "already_imported", "duplicates", "invalid", "renamed"]) result[k] += r[k] ?? 0
+      result.held.push(...(r.held ?? []))
     }
     // Only a complete OpenStreetMap pass may stop on-demand seeding.
     if (osm.failed.length === 0) {
@@ -136,10 +137,12 @@ for (const app of Object.keys(APPS)) {
 writeFileSync(join(args.out, "summary.json"), JSON.stringify(summary, null, 2))
 console.log(JSON.stringify(summary, null, 2))
 if (process.env.GITHUB_STEP_SUMMARY) {
-  const lines = [`### ${dryRun ? "Dry run: " : ""}${args.region}`, "", "| app | from OSM | from Overture | added | already in | duplicates | cells marked |", "|---|---|---|---|---|---|---|"]
+  const lines = [`### ${dryRun ? "Dry run: " : ""}${args.region}`, "", "| app | from OSM | from Overture | added | already in | duplicates | renamed | cells marked |", "|---|---|---|---|---|---|---|---|"]
   for (const [app, r] of Object.entries(summary.apps)) {
-    lines.push(`| ${app} | ${r.osm} | ${r.overture} | ${r.added} | ${r.already_imported} | ${r.duplicates} | ${r.cellsMarkedSeeded ?? "—"} |`)
+    lines.push(`| ${app} | ${r.osm} | ${r.overture} | ${r.added} | ${r.already_imported} | ${r.duplicates} | ${r.renamed} | ${r.cellsMarkedSeeded ?? "—"} |`)
   }
+  const held = Object.entries(summary.apps).flatMap(([app, r]) => r.held.map(h => `- ${app}: ${h.was} → ${h.now} (\`${h.id}\`)`))
+  if (held.length) lines.push("", "**Left alone: people reviewed or saved these, and the map now has a different name.** A rebrand, or a new shop?", "", ...held)
   if (osm.failed.length) lines.push("", `**OpenStreetMap failed for ${osm.failed.join(", ")}**: nothing was marked seeded; run again.`)
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n")
 }

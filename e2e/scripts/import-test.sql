@@ -1,4 +1,4 @@
--- What the bulk import's database functions do (migration 019), run in CI
+-- What the bulk import's database functions do (migrations 019 and 020), run in CI
 -- against the seeded test database. Changes nothing: it rolls back.
 \set ON_ERROR_STOP on
 begin;
@@ -23,7 +23,7 @@ begin
 
   -- …and the import doesn't guess it's the listing of the same name.
   r := import_places('brew', jsonb_build_array(row_ca));
-  assert r = '{"added": 1, "already_imported": 0, "duplicates": 0, "invalid": 0}', r::text;
+  assert r = '{"added": 1, "already_imported": 0, "duplicates": 0, "invalid": 0, "renamed": 0, "held": []}', r::text;
   select * into p from places where id = synonym;
   assert p.lat = 0 and p.google_place_id is null, 'the typed place is untouched';
   select * into p from places where google_place_id = 'osm_node_880001';
@@ -40,7 +40,7 @@ begin
   -- The same café from Overture is a duplicate; a row with no country is refused.
   r := import_places('brew', '[["ovm_0000000a-0000-0000-0000-000000000000", "Synonym Cafe", "", "", "ON", 43.2651, -79.8661, "casual", [], "CA"],
                                ["ovm_0000000b-0000-0000-0000-000000000000", "No Country Coffee", "", "", "", 50, -100, "casual", [], null]]');
-  assert r = '{"added": 0, "already_imported": 0, "duplicates": 1, "invalid": 1}', r::text;
+  assert r = '{"added": 0, "already_imported": 0, "duplicates": 1, "invalid": 1, "renamed": 0, "held": []}', r::text;
 
   -- A person says the typed place is this listing: everything moves over.
   assert locate_typed_place(synonym, listing) = 1, 'one review moved';
@@ -53,6 +53,23 @@ begin
     assert false, 'a located place can''t be merged away';
   exception when sqlstate '22023' then null;
   end;
+
+  -- A new spelling is taken even with a review; a different name is held for a person…
+  r := import_places('brew', jsonb_build_array(jsonb_set(row_ca, '{1}', '"SYNONYM Cafe"')));
+  assert r->>'renamed' = '1' and r->'held' = '[]', r::text;
+  r := import_places('brew', jsonb_build_array(jsonb_set(row_ca, '{1}', '"Blue Door Bagels"')));
+  assert r->>'renamed' = '0' and r->'held' = jsonb_build_array(jsonb_build_object('id', listing, 'was', 'SYNONYM Cafe', 'now', 'Blue Door Bagels')), r::text;
+  assert (select name from places where id = listing) = 'SYNONYM Cafe', 'a reviewed shop keeps its name';
+  -- …and when nobody has reviewed or saved it, it's just renamed.
+  perform import_places('brew', '[["osm_node_880009", "Sharetea", "", "", "ON", 43.5, -79.5, "chain", [], "CA"]]');
+  r := import_places('brew', '[["osm_node_880009", "Auntea Jenny", "", "", "ON", 43.5, -79.5, "casual", [], "CA"]]');
+  assert r->>'renamed' = '1', r::text;
+  select * into p from places where google_place_id = 'osm_node_880009';
+  assert p.name = 'Auntea Jenny' and p.kind = 'casual', 'renamed, and judged again';
+  insert into place_saves (user_id, place_id) values (me, p.id);
+  r := import_places('brew', '[["osm_node_880009", "Blue Door Bagels", "", "", "ON", 43.5, -79.5, "casual", [], "CA"]]');
+  assert r->>'renamed' = '0' and jsonb_array_length(r->'held') = 1, 'a saved shop is held too';
+  assert not has_function_privilege('authenticated', 'same_shop_name(text, text)', 'execute');
 
   -- Picking it again in the app, with blanks, loses nothing.
   perform find_or_create_place('brew', 'Synonym', '', '', '', '', 43.2650, -79.8660, 'osm_node_880001');

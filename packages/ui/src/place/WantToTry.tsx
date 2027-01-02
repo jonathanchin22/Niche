@@ -26,7 +26,7 @@ export default function WantToTry({ saved, onSave, small = false }: { saved: boo
   }
   return (
     <>
-      <button type="button" aria-pressed={on} onClick={() => void toggle()} className={`btn ${on ? "btn-on" : "btn-secondary"}${small ? " btn-sm" : ""}`} style={{ gap: 8, padding: "0 16px" }}>
+      <button type="button" aria-pressed={on} aria-busy={busy} onClick={() => void toggle()} className={`btn ${on ? "btn-on" : "btn-secondary"}${small ? " btn-sm" : ""}`} style={{ gap: 8, padding: "0 16px" }}>
         <svg className={popped ? "pop" : undefined} width="14" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2 H14 V16 L9 12.5 L4 16 Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" fill={on ? "currentColor" : "none"} /></svg>
         {on ? "on your list" : "want to try"}
       </button>
