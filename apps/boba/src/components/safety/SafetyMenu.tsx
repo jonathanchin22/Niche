@@ -16,14 +16,13 @@ const REASONS: { key: ReportReason; label: string }[] = [
 ]
 
 /**
- * Report and block, from a profile ("…" button) or a cup (text links).
+ * Report and block, behind a quiet "…" on profiles and on other people's drinks.
  * App stores require both for user-generated content.
  */
-export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon", noun = "cup" }: {
+export default function SafetyMenu({ viewerId, target, reviewId, noun = "cup" }: {
   viewerId: string
   target: { id: string; username: string }
   reviewId?: string
-  trigger?: "icon" | "links"
   noun?: string
 }) {
   const router = useRouter()
@@ -63,23 +62,16 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
 
   return (
     <>
-      {trigger === "icon" ? (
-        <button type="button" aria-label={`More options for @${target.username}`} className="icon-btn" onClick={() => setSheet("menu")}>
-          <svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.6" /><circle cx="9" cy="2" r="1.6" /><circle cx="16" cy="2" r="1.6" /></svg>
-        </button>
-      ) : (
-        <span style={{ display: "flex", justifyContent: "center", gap: 18 }}>
-          <button type="button" className="t-label" onClick={() => setSheet("report")} style={{ minHeight: 44, background: "none", border: "none", cursor: "pointer" }}>report this {noun}</button>
-          <button type="button" className="t-label" onClick={() => setSheet("block")} style={{ minHeight: 44, background: "none", border: "none", cursor: "pointer" }}>block @{target.username}</button>
-        </span>
-      )}
+      <button type="button" aria-label="More options" className="icon-btn" onClick={() => setSheet("menu")}>
+        <svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.6" /><circle cx="9" cy="2" r="1.6" /><circle cx="16" cy="2" r="1.6" /></svg>
+      </button>
 
       {sheet && (
         <Sheet label="Options" onClose={() => setSheet(null)}>
           {close => <>
             {sheet === "menu" && (
               <>
-                <button type="button" style={option} onClick={() => setSheet("report")}>report @{target.username}</button>
+                <button type="button" style={option} onClick={() => setSheet("report")}>{reviewId ? `report this ${noun}` : `report @${target.username}`}</button>
                 <button type="button" style={option} onClick={() => setSheet("block")}>block @{target.username}</button>
                 <button type="button" style={{ ...option, borderBottom: "none", color: "var(--c-mid)" }} onClick={close}>cancel</button>
               </>

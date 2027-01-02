@@ -8,7 +8,6 @@ import { createClient } from "@niche/auth/client"
 import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, updateReview } from "@niche/database"
 import { ConfirmSheet } from "@niche/ui/feel"
 import { EditReview, type ReviewEdit } from "@niche/ui/review"
-import SafetyMenu from "@/components/safety/SafetyMenu"
 import { Avatar, BookmarkIcon, CheersIcon } from "@/components/ui/Primitives"
 import { timeAgo, type CupComment } from "@/lib/brew"
 
@@ -18,7 +17,6 @@ interface Props {
   isOwn: boolean
   /** What its author can change. */
   editable: ReviewEdit
-  author: { id: string; username: string } | null
   shareTitle: string
   initialCheers: number
   initialCheered: boolean
@@ -163,11 +161,6 @@ export default function ReviewInteractions(props: Props) {
             </div>
           </div>
         ))}
-        {!isOwn && props.author && (
-          <div style={{ marginTop: 20 }}>
-            <SafetyMenu viewerId={userId} target={props.author} reviewId={reviewId} trigger="links" noun="cup" />
-          </div>
-        )}
         {isOwn && (
           <button type="button" onClick={() => setDeleting(true)} className="t-label"
             style={{ display: "block", margin: "28px auto 0", minHeight: 44, padding: "0 12px", background: "none", border: "none", cursor: "pointer" }}>

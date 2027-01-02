@@ -89,6 +89,9 @@ test("profile tabs switch in place, without reloading the page", async ({ page, 
 test("reporting a cup", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto(`/review/${PRIYA_FLAT_WHITE}`)
+  // Out of the way until you look for it.
+  await expect(page.getByText(/report this cup|block @priya/)).toHaveCount(0)
+  await page.getByRole("button", { name: "More options" }).click()
   await page.getByRole("button", { name: "report this cup" }).click()
   await page.getByRole("button", { name: "spam or advertising" }).click()
   await expect(page.getByText("Thanks for telling us")).toBeVisible()
@@ -97,7 +100,7 @@ test("reporting a cup", async ({ page, context }) => {
 test("blocking hides their cups everywhere, and unblocking brings them back", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto("/profile/priya")
-  await page.getByRole("button", { name: "More options for @priya" }).click()
+  await page.getByRole("button", { name: "More options" }).click()
   await page.getByRole("button", { name: "block @priya" }).click()
   await page.getByRole("button", { name: "block", exact: true }).click()
   await expect(page.getByText("You blocked @priya")).toBeVisible()

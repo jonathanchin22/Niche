@@ -8,6 +8,7 @@ import { DrinkDoodle } from "@/components/ui/Doodles"
 import { Avatar, Score } from "@/components/ui/Primitives"
 import { APP_ID, placeLabel, tasteChips, timeAgo, type Cup, type CupComment } from "@/lib/boba"
 import BackButton from "@/components/ui/BackButton"
+import SafetyMenu from "@/components/safety/SafetyMenu"
 import Logged from "./Logged"
 import ReviewInteractions from "./ReviewInteractions"
 
@@ -42,6 +43,9 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
             </div>
           )}
         <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton /></div>
+        {!isOwn && r.user?.username && (
+          <div style={{ position: "absolute", top: 52, right: 16 }}><SafetyMenu viewerId={user.id} target={{ id: r.user_id, username: r.user.username }} reviewId={r.id} noun="sip" /></div>
+        )}
       </div>
 
       {isOwn && searchParams.logged && <Logged position={rank?.position ?? null} total={rank?.total ?? 1} />}
@@ -97,7 +101,6 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
         userId={user.id}
         isOwn={r.user_id === user.id}
         editable={{ item_name: r.item_name ?? "", score: Number(r.score), note: r.note ?? null }}
-        author={r.user?.username ? { id: r.user_id, username: r.user.username } : null}
         shareTitle={`${name} · ${placeLabel(r.place) || "boba!"}`}
         initialCheers={r.upvotes_count ?? 0}
         initialCheered={r.user_vote === 1}
