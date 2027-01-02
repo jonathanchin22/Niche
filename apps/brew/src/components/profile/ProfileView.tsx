@@ -56,7 +56,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
     { n: stats.cafes, label: stats.cafes === 1 ? "café" : "cafés" },
     // Places they were the first to review: the "be the first" badges.
     { n: firsts, label: firsts === 1 ? "first" : "firsts", href: isOwn ? "/explore?tab=first" : undefined },
-    { n: following.length, label: "following", href: isOwn ? "/friends" : undefined },
+    { n: following.length, label: "following", href: isOwn ? "/friends/following" : undefined },
   ]
 
   // Instagram proportions: a slim username bar, avatar beside the numbers,
