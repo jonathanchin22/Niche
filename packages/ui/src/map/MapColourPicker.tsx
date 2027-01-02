@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { paletteShades, type MapPalette, type MapPalettes } from "./palettes"
+import { useId, useState } from "react"
+import "./map-colour.css"
+import { findPalette, paletteShades, type MapPalette, type MapPalettes } from "./palettes"
 
 /** A tiny corner of a map in one palette. */
 function Swatch({ palette, pin }: { palette: MapPalette; pin: string }) {
@@ -31,24 +32,17 @@ export default function MapColourPicker({ palettes, value, onChange, pin }: {
   pin: string
 }) {
   const [failed, setFailed] = useState(false)
+  const id = useId()
   return (
-    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="sr-only">Map colour</legend>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "14px 12px", alignItems: "start" }}>
-        {palettes.map(p => {
-          const picked = p.id === value
-          return (
-            <button key={p.id} type="button" aria-pressed={picked} onClick={() => setFailed(!onChange(p.id))}
-              style={{ padding: 0, border: 0, background: "none", cursor: "pointer", color: "var(--c-ink)", font: "inherit", textAlign: "center" }}>
-              <span style={{ display: "block", padding: 3, borderRadius: 19, border: `2px solid ${picked ? "var(--c-ink)" : "transparent"}` }}>
-                <Swatch palette={p} pin={pin} />
-              </span>
-              <span style={{ display: "block", paddingTop: 5, fontSize: 14, lineHeight: 1.25, fontWeight: picked ? 600 : 400 }}>{p.name}</span>
-            </button>
-          )
-        })}
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <span style={{ flex: "0 0 96px" }}><Swatch palette={findPalette(palettes, value)} pin={pin} /></span>
+        <label htmlFor={id} className="sr-only">Map colour</label>
+        <select id={id} className="map-colour-select" value={value} onChange={e => setFailed(!onChange(e.target.value))}>
+          {palettes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
       </div>
       {failed && <p role="alert" className="t-meta" style={{ paddingTop: 12 }}>This browser isn’t letting us remember your choice (private mode?).</p>}
-    </fieldset>
+    </div>
   )
 }

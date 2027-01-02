@@ -7,9 +7,9 @@ export interface MapPalette { id: string; name: string; hue: number; saturation:
 export type MapPalettes = readonly [MapPalette, ...MapPalette[]]
 
 export const BOBA_PALETTES: MapPalettes = [
+  { id: "jasmine", name: "jasmine milk tea", hue: 100, saturation: 38 },
   { id: "taro", name: "taro", hue: 285, saturation: 30 },
   { id: "milk-tea", name: "milk tea", hue: 34, saturation: 45 },
-  { id: "pistachio", name: "pistachio milk", hue: 100, saturation: 38 },
   { id: "matcha", name: "matcha", hue: 82, saturation: 42 },
   { id: "jade-oolong", name: "jade oolong", hue: 153, saturation: 30 },
   { id: "mint", name: "mint tea", hue: 158, saturation: 43 },

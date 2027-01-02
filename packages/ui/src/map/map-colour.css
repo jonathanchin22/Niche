@@ -1,0 +1,9 @@
+.map-colour-select {
+  flex: 1; min-width: 0; height: 48px; padding: 0 40px 0 16px; border: 1px solid var(--c-rule); border-radius: 14px;
+  appearance: none; -webkit-appearance: none; cursor: pointer; color: var(--c-ink);
+  /* 16px or more, or iPhones zoom the page in when it's tapped. */
+  font: inherit; font-size: 16px;
+  background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 21px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 15px center / 6px 6px no-repeat, var(--c-paper);
+}
+.map-colour-select:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
