@@ -2,12 +2,13 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
 import { firstProgress, getFirstLog, getFirstReviewCount, getRankPosition, getReviewDetail } from "@niche/database"
-import { Photo } from "@niche/ui/feel"
+import { PhotoSwiper } from "@niche/ui/review"
 import AppShell from "@/components/ui/AppShell"
 import { DrinkDoodle } from "@/components/ui/Doodles"
 import { Avatar, Score } from "@/components/ui/Primitives"
 import { APP_ID, isHomePlace, placeLabel, timeAgo, type Cup, type CupComment } from "@/lib/brew"
 import BackButton from "@/components/ui/BackButton"
+import SafetyMenu from "@/components/safety/SafetyMenu"
 import Logged from "./Logged"
 import ReviewInteractions from "./ReviewInteractions"
 
@@ -18,7 +19,7 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
   const review = await getReviewDetail(supabase, { review_id: params.id, user_id: user.id }).catch(() => null)
   if (!review) notFound()
   const r = review as Cup & { comments: CupComment[]; saved: boolean }
-  const photo = r.image_urls?.[0]
+  const photos = r.image_urls ?? []
   const name = r.item_name ?? r.category ?? "a cup"
   const isOwn = r.user_id === user.id
   const atPlace = !!r.place && !isHomePlace(r.place)
@@ -34,14 +35,17 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
   return (
     <AppShell nav={false}>
       <div style={{ position: "relative" }}>
-        {photo
-          ? <Photo src={photo} alt={name} eager sizes="(max-width: 430px) 100vw, 430px" style={{ width: "100%", height: 480, objectFit: "cover", background: "var(--c-tint)" }} />
+        {photos.length > 0
+          ? <PhotoSwiper photos={photos} alt={name} height={480} />
           : (
             <div style={{ height: 360, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--c-paper)", borderBottom: "1px solid var(--c-rule)" }}>
               <DrinkDoodle category={r.category} itemName={r.item_name} atHome={isHomePlace(r.place)} size={200} />
             </div>
           )}
         <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton /></div>
+        {!isOwn && r.user?.username && (
+          <div style={{ position: "absolute", top: 52, right: 16 }}><SafetyMenu viewerId={user.id} target={{ id: r.user_id, username: r.user.username }} reviewId={r.id} noun="cup" /></div>
+        )}
       </div>
 
       {isOwn && searchParams.logged && <Logged position={rank?.position ?? null} total={rank?.total ?? 1} />}
@@ -93,8 +97,8 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
         reviewId={r.id}
         userId={user.id}
         isOwn={r.user_id === user.id}
+        photos={photos}
         editable={{ item_name: r.item_name ?? "", score: Number(r.score), note: r.note ?? null }}
-        author={r.user?.username ? { id: r.user_id, username: r.user.username } : null}
         shareTitle={`${name} · ${placeLabel(r.place) || "brew."}`}
         initialCheers={r.upvotes_count ?? 0}
         initialCheered={r.user_vote === 1}

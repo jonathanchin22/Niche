@@ -6,8 +6,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { useDraft } from "@niche/ui/feel"
+import { PhotoPicker, compressPhoto, type ReviewPhoto } from "@niche/ui/review"
 import { ScorePicker } from "@niche/ui/score"
-import { createReview, upsertPlace } from "@niche/database"
+import { createReview, uploadReviewPhotos, upsertPlace } from "@niche/database"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes } from "@niche/shared-types"
 import { BobaCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
@@ -16,26 +17,6 @@ import { useShopMenu } from "./useShopMenu"
 import { APP_ID, ICE_LEVELS, SUGAR_LEVELS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
 
 const TASTING_NOTES = ["creamy", "chewy", "fruity", "floral", "rich", "light", "not too sweet", "refreshing"] as const
-
-async function compressImage(file: File, maxWidth = 1400): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const objectUrl = URL.createObjectURL(file)
-    img.onload = () => {
-      const scale = Math.min(1, maxWidth / img.width)
-      const canvas = document.createElement("canvas")
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      const ctx = canvas.getContext("2d")
-      URL.revokeObjectURL(objectUrl)
-      if (!ctx) return reject(new Error("Could not process the photo"))
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error("Could not process the photo"))), "image/jpeg", 0.82)
-    }
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Could not read that photo")) }
-    img.src = objectUrl
-  })
-}
 
 export interface RecentPlace extends PickedPlace { id: string }
 
@@ -47,9 +28,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   initialName?: string
 }) {
   const router = useRouter()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [photoFile, setPhotoFile] = useState<File | null>(null)
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photos, setPhotos] = useState<ReviewPhoto[]>([])
   const [drink, setDrink] = useState("")
   const [shopQuery, setShopQuery] = useState(initialPlace?.name ?? initialName ?? "")
   const [place, setPlace] = useState<PickedPlace | null>(initialPlace ?? null)
@@ -83,14 +62,6 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
     if (!initialPlace) { setShopQuery(""); setPlace(null) }
   }
 
-  const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
-    setPhotoFile(file)
-    setPhotoPreview(URL.createObjectURL(file))
-  }
-
   const pickPlace = (p: PickedPlace) => { setPlace(p); setShopQuery(p.name) }
   const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t])
 
@@ -110,12 +81,8 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         const supabase = createClient()
 
         let imageUrls: string[] = []
-        if (photoFile) {
-          const path = `boba/${userId}/${Date.now()}.jpg`
-          const blob = await compressImage(photoFile)
-          const { error: uploadError } = await supabase.storage.from("review-images").upload(path, blob, { contentType: "image/jpeg" })
-          if (uploadError) throw new Error("Your photo didn’t upload. Try again, or log it without one.")
-          imageUrls = [supabase.storage.from("review-images").getPublicUrl(path).data.publicUrl]
+        if (photos.length > 0) {
+          imageUrls = await uploadReviewPhotos(supabase, { app_id: APP_ID, user_id: userId, photos: await Promise.all(photos.map(p => compressPhoto(p.file!))) })
         }
 
         // A typed name that wasn't picked from search is saved as-is (deduped by name).
@@ -184,28 +151,19 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         </p>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="sr-only" id="photo" />
-      <div style={{ position: "relative", margin: "8px 12px 0" }}>
-        {photoPreview ? (
-          <>
-            <img src={photoPreview} alt="Your photo" className="photo" style={{ height: 340, borderRadius: 24 }} />
-            <button type="button" onClick={() => fileRef.current?.click()} style={{
-              position: "absolute", right: 12, bottom: 12, height: 44, padding: "0 16px", borderRadius: 22,
-              border: "none", background: "var(--c-paper)", fontSize: 13, fontWeight: 600, cursor: "pointer",
-            }}>change photo</button>
-          </>
-        ) : (
-          <label htmlFor="photo" style={{
+      <div style={{ margin: "8px 12px 0" }}>
+        <PhotoPicker id="photo" photos={photos} onChange={setPhotos} size={112} disabled={saving} empty={
+          <span style={{
             height: 112, display: "flex", alignItems: "center", gap: 18, padding: "0 24px",
-            background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 24, cursor: "pointer",
+            background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 24,
           }}>
             <BobaCup size={72} />
             <span style={{ display: "grid", gap: 3 }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>add a photo</span>
               <span className="t-meta">optional, but it makes the page</span>
             </span>
-          </label>
-        )}
+          </span>
+        } />
       </div>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 28, padding: "26px 24px 0" }}>

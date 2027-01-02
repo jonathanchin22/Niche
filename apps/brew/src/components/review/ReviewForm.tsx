@@ -6,8 +6,9 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { useDraft } from "@niche/ui/feel"
+import { PhotoPicker, compressPhoto, type ReviewPhoto } from "@niche/ui/review"
 import { ScorePicker } from "@niche/ui/score"
-import { createReview, upsertPlace } from "@niche/database"
+import { createReview, uploadReviewPhotos, upsertPlace } from "@niche/database"
 import { SteamingCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
 import { APP_ID, HOME_PLACE_ID, formatScore } from "@/lib/brew"
@@ -25,26 +26,6 @@ function inferCategory(drink: string) {
   return CATEGORIES.find(c => text.includes(c)) ?? null
 }
 
-async function compressImage(file: File, maxWidth = 1400): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const objectUrl = URL.createObjectURL(file)
-    img.onload = () => {
-      const scale = Math.min(1, maxWidth / img.width)
-      const canvas = document.createElement("canvas")
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      const ctx = canvas.getContext("2d")
-      URL.revokeObjectURL(objectUrl)
-      if (!ctx) return reject(new Error("Could not process the photo"))
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error("Could not process the photo"))), "image/jpeg", 0.82)
-    }
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Could not read that photo")) }
-    img.src = objectUrl
-  })
-}
-
 export interface RecentPlace extends PickedPlace { id: string }
 
 export default function ReviewForm({ userId, recentPlaces, initialPlace, initialName }: {
@@ -55,9 +36,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   initialName?: string
 }) {
   const router = useRouter()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [photoFile, setPhotoFile] = useState<File | null>(null)
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photos, setPhotos] = useState<ReviewPhoto[]>([])
   const [drink, setDrink] = useState("")
   const [cafe, setCafe] = useState(initialPlace?.name ?? initialName ?? "")
   const [place, setPlace] = useState<PickedPlace | null>(initialPlace ?? null)
@@ -89,14 +68,6 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
     if (!initialPlace) { setCafe(""); setPlace(null) }
   }
 
-  const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
-    setPhotoFile(file)
-    setPhotoPreview(URL.createObjectURL(file))
-  }
-
   const toggleTag = (t: string) => setTags(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
 
   const submit = () => {
@@ -110,12 +81,8 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         const supabase = createClient()
 
         let imageUrls: string[] = []
-        if (photoFile) {
-          const path = `brew/${userId}/${Date.now()}.jpg`
-          const blob = await compressImage(photoFile)
-          const { error: uploadError } = await supabase.storage.from("review-images").upload(path, blob, { contentType: "image/jpeg" })
-          if (uploadError) throw new Error("Your photo didn’t upload. Try again, or log it without one.")
-          imageUrls = [supabase.storage.from("review-images").getPublicUrl(path).data.publicUrl]
+        if (photos.length > 0) {
+          imageUrls = await uploadReviewPhotos(supabase, { app_id: APP_ID, user_id: userId, photos: await Promise.all(photos.map(p => compressPhoto(p.file!))) })
         }
 
         // A picked café keeps its address and map position; a typed name is
@@ -179,28 +146,19 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         </p>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} className="sr-only" id="photo" />
-      <div style={{ position: "relative", margin: "8px 12px 0" }}>
-        {photoPreview ? (
-          <>
-            <img src={photoPreview} alt="Your photo" className="photo" style={{ height: 330 }} />
-            <button type="button" onClick={() => fileRef.current?.click()} className="btn-sm" style={{
-              position: "absolute", right: 10, bottom: 10, height: 44, padding: "0 16px", borderRadius: 22,
-              border: "none", background: "var(--c-paper)", fontSize: 13, cursor: "pointer",
-            }}>change photo</button>
-          </>
-        ) : (
-          <label htmlFor="photo" style={{
+      <div style={{ margin: "8px 12px 0" }}>
+        <PhotoPicker id="photo" photos={photos} onChange={setPhotos} size={112} disabled={saving} empty={
+          <span style={{
             height: 112, display: "flex", alignItems: "center", gap: 18, padding: "0 24px",
-            background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 2, cursor: "pointer",
+            background: "var(--c-paper)", border: "1.5px dashed var(--c-rule)", borderRadius: 2,
           }}>
             <SteamingCup size={72} />
             <span style={{ display: "grid", gap: 3 }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>add a photo</span>
               <span className="t-meta">optional, but it makes the page</span>
             </span>
-          </label>
-        )}
+          </span>
+        } />
       </div>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 28, padding: "26px 24px 0" }}>
