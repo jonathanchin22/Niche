@@ -79,6 +79,24 @@ test("search finds a café and shows it on the map", async ({ page, context }) =
   await expect(page.getByRole("article", { name: "Ritual" })).toBeVisible()
 })
 
+test("a city we have cafés in goes straight there, even when a café shares its name", async ({ page, context }) => {
+  let lookups = 0
+  await context.route(/nominatim\.openstreetmap\.org/, route => { lookups++; return route.abort() })
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/")
+  await page.getByRole("button", { name: "skip" }).click()
+  const search = page.getByLabel("search cafés or a city")
+  await search.fill("testville")
+  await expect(page.getByRole("button", { name: /^Testville CA · 3 cafés/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Testville .*not rated yet/ })).toBeVisible() // the café called Testville
+  await search.press("Enter")
+  await expect(search).toHaveValue("")
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Testville/ })).toBeVisible()
+  expect(lookups).toBe(0)
+})
+
 test("searching a city goes there, and asks which one when it isn't clear", async ({ page, context }) => {
   const hit = (id: number, name: string, lat: number, lon: number, state: string) => ({
     place_id: id, name, display_name: `${name}, ${state}`, lat: String(lat), lon: String(lon),
@@ -100,7 +118,7 @@ test("searching a city goes there, and asks which one when it isn't clear", asyn
   await page.getByRole("button", { name: "skip" }).click()
   const search = page.getByLabel("search cafés or a city")
   await search.fill("oakland")
-  await expect(page.getByRole("button", { name: /go to “oakland”/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /search the map for “oakland”/ })).toBeVisible()
   expect(asked).toBe(0) // typing alone never asks the shared service for areas
   const loaded = page.waitForRequest(r => r.url().includes("/api/places/bbox") && Math.abs(Number(new URL(r.url()).searchParams.get("bounds")!.split(",")[0]) + 122.29) < 0.05)
   await search.press("Enter")
@@ -111,7 +129,7 @@ test("searching a city goes there, and asks which one when it isn't clear", asyn
   await expect(page.getByRole("heading", { name: /good in Oakland/ })).toBeVisible()
 
   await search.fill("springfield")
-  await page.getByRole("button", { name: /go to “springfield”/ }).click()
+  await page.getByRole("button", { name: /search the map for “springfield”/ }).click()
   await page.getByRole("button", { name: /Springfield Massachusetts/ }).click()
   await page.getByRole("button", { name: "list", exact: true }).click()
   await expect(page.getByRole("heading", { name: /good in Springfield/ })).toBeVisible()

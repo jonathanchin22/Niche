@@ -3,6 +3,8 @@
 // "find this name". Both return OSM ids, which we store as google_place_id
 // ("osm_node_123") so the same café logged twice maps to one place row.
 
+import { nominatim } from "./nominatim"
+
 export type NearbyKind = "cafe" | "boba"
 
 export interface FoundPlace {
@@ -164,7 +166,7 @@ export async function searchPlacesByName(
     params.set("viewbox", [near.lng - d, near.lat + d, near.lng + d, near.lat - d].join(","))
     if (bounded) params.set("bounded", "1")
   }
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal })
+  const res = await nominatim("search", params, signal)
   if (!res.ok) return []
   const data: any[] = await res.json()
   return data.map(p => {
@@ -186,7 +188,7 @@ export async function searchPlacesByName(
 /** Best-effort street address for a point (OpenStreetMap Nominatim). */
 export async function addressAt(lat: number, lng: number): Promise<{ address: string; city: string; state: string } | null> {
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, { signal: AbortSignal.timeout(5000) })
+    const res = await nominatim("reverse", new URLSearchParams({ format: "jsonv2", lat: String(lat), lon: String(lng), zoom: "18", addressdetails: "1" }), AbortSignal.timeout(8000))
     if (!res.ok) return null
     const a = (await res.json()).address ?? {}
     return {
@@ -203,7 +205,7 @@ export async function addressAt(lat: number, lng: number): Promise<{ address: st
 export async function geocodeArea(query: string, { signal }: { signal?: AbortSignal } = {}): Promise<LatLng | null> {
   const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "1" })
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal })
+    const res = await nominatim("search", params, signal)
     if (!res.ok) return null
     const [hit] = await res.json()
     if (!hit) return null

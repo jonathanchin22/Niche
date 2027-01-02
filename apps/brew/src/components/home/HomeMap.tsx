@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import {
-  isBigCoffeeChain, distanceMetres, findAreas, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, searchPlacesByName,
+  isBigCoffeeChain, distanceMetres, findAreas, findKnownCities, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, searchPlacesByName, typedCity,
   type CatalogPlace, type FoundPlace, type HomeMarks, type LatLng,
 } from "@niche/database"
 import { MapHome, type HomeCopy } from "@niche/ui/home"
@@ -39,12 +39,13 @@ async function load(bounds: Bounds, from: LatLng, signal: AbortSignal) {
   return body
 }
 
-async function find(query: string, from: LatLng | null, signal: AbortSignal) {
-  const [ours, onMap] = await Promise.all([
-    searchPlaces(createClient(), { app_id: APP_ID, query }).catch(() => []),
-    query.length >= 3 ? searchPlacesByName(query, from, { signal }).catch(() => []) : [],
+async function find(query: string, from: LatLng | null) {
+  const supabase = createClient()
+  const [ours, cities] = await Promise.all([
+    searchPlaces(supabase, { app_id: APP_ID, query }).catch(() => []),
+    findKnownCities(supabase, { app_id: APP_ID, query, noun: COPY.place }).catch(() => []),
   ])
-  const known = ours.filter(p => !isHomePlace(p)).map((p): CatalogPlace => {
+  const places = ours.filter(p => !isHomePlace(p)).map((p): CatalogPlace => {
     const at = { lat: Number(p.lat), lng: Number(p.lng) }
     return {
       id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", ...at,
@@ -53,17 +54,23 @@ async function find(query: string, from: LatLng | null, signal: AbortSignal) {
       kind: null, descriptors: [], distance_m: from ? distanceMetres(from, at) : 0,
     }
   })
-  const ids = new Set(ours.map(p => p.google_place_id).filter(Boolean))
-  return {
-    known,
-    found: onMap.filter(p => !ids.has(p.google_place_id)).map(item => ({
-      key: item.google_place_id, name: item.name, item,
-      detail: [item.address || item.city, formatDistance(item.distance)].filter(Boolean).join(" · ") || "no cups yet",
-    })),
-  }
+  return { places, cities }
 }
 
+/** Shops on OpenStreetMap that we don't have yet. */
+async function findNew(query: string, from: LatLng | null) {
+  const [onMap, ours] = await Promise.all([searchPlacesByName(query, from), searchPlaces(createClient(), { app_id: APP_ID, query }).catch(() => [])])
+  const ids = new Set(ours.map(p => p.google_place_id).filter(Boolean))
+  return onMap.filter(p => !ids.has(p.google_place_id)).map(item => ({
+    key: item.google_place_id, name: item.name, item,
+    detail: [item.address || item.city, formatDistance(item.distance)].filter(Boolean).join(" · ") || "no cups yet",
+  }))
+}
+
+/** A city we have shops in, if that's what they typed; otherwise anywhere on the map. */
 async function findArea(query: string, from: LatLng | null) {
+  const known = typedCity(await findKnownCities(createClient(), { app_id: APP_ID, query, noun: COPY.place }).catch(() => []), query)
+  if (known) return { areas: [known], sure: known }
   const areas = await findAreas(query, from)
   return { areas, sure: obviousArea(areas, from) }
 }
@@ -81,7 +88,7 @@ export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks:
       storageKey="brew:home" copy={COPY} theme={theme} cup={<SteamingCup size={56} />}
       signedIn={signedIn} signInHref="/auth/login"
       words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
-      locate={getCurrentPosition} load={load} find={find} findArea={findArea} openFound={openFound}
+      locate={getCurrentPosition} load={load} find={find} findNew={findNew} findArea={findArea} openFound={openFound}
       addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
       fallback={FALLBACK} more={{ href: "/explore", label: "browse by drink, and your firsts" }}
     />

@@ -59,10 +59,12 @@ export interface MapHomeProps<P extends HomePlace, F> {
   isQuiet: (place: P) => boolean
   locate: () => Promise<LatLng | null>
   load: (bounds: Bounds, from: LatLng, signal: AbortSignal) => Promise<{ places: P[]; total: number }>
-  /** Shops by name, anywhere: ones we have, and ones only the map knows. */
-  find: (query: string, from: LatLng | null, signal: AbortSignal) => Promise<{ known: P[]; found: { key: string; name: string; detail: string; item: F }[] }>
+  /** As they type: our own shops by name, and cities we have shops in. */
+  find: (query: string, from: LatLng | null, signal: AbortSignal) => Promise<{ places: P[]; cities: HomeArea[] }>
+  /** When they ask to search the map: shops we don't have yet. */
+  findNew: (query: string, from: LatLng | null) => Promise<{ key: string; name: string; detail: string; item: F }[]>
   openFound: (item: F) => Promise<void>
-  /** Areas by name. `sure` is the one to go straight to, if it's clear. Throws if it can't look. */
+  /** When they ask to search the map: areas by name. `sure` is the one to go straight to, if it's clear. Throws if it can't look. */
   findArea: (query: string, from: LatLng | null) => Promise<{ areas: HomeArea[]; sure: HomeArea | null }>
   addHref: (name: string) => string
   logHref: (place: P) => string
@@ -335,7 +337,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
 
       {settled && typed && (
         <Results key="results" query={typed} here={here} local={everyone} copy={copy} signedIn={signedIn} find={props.find} openFound={props.openFound}
-          findArea={props.findArea} entered={entered} onArea={a => void goToArea(a)} near={camera ?? here} addHref={props.addHref} onPick={goTo} onOpen={onOpen} />
+          findArea={props.findArea} findNew={props.findNew} entered={entered} onArea={a => void goToArea(a)} near={camera ?? here} addHref={props.addHref} onPick={goTo} onOpen={onOpen} />
       )}
       {settled && !typed && view === "list" && (
         <PlaceList places={shown.filter(inSight)} copy={copy} words={words} located={located}
@@ -429,27 +431,40 @@ function PlaceList<P extends HomePlace>({ places, copy, words, located, isQuiet,
   )
 }
 
-function Results<P extends HomePlace, F>({ query, here, near, entered, findArea, onArea, local, copy, signedIn, find, openFound, addHref, onPick, onOpen }: {
+function Results<P extends HomePlace, F>({ query, here, near, entered, findArea, findNew, onArea, local, copy, signedIn, find, openFound, addHref, onPick, onOpen }: {
   query: string; here: LatLng | null; local: P[]; copy: HomeCopy; signedIn: boolean
   /** Goes up each time they press enter. */
   entered: number
   /** Where the map is looking: areas close to it come first. */
-  near: LatLng | null; findArea: MapHomeProps<P, F>["findArea"]; onArea: (a: HomeArea) => void
+  near: LatLng | null; findArea: MapHomeProps<P, F>["findArea"]; findNew: MapHomeProps<P, F>["findNew"]; onArea: (a: HomeArea) => void
   find: MapHomeProps<P, F>["find"]; openFound: MapHomeProps<P, F>["openFound"]
   addHref: (name: string) => string; onPick: (p: P) => void; onOpen: (href: string) => void
 }) {
-  const [remote, setRemote] = useState<Awaited<ReturnType<typeof find>>>({ known: [], found: [] })
+  const [remote, setRemote] = useState<Awaited<ReturnType<typeof find>>>({ places: [], cities: [] })
   const [opening, setOpening] = useState<string | null>(null)
-  const [areas, setAreas] = useState<{ query: string; state: "looking" | "failed" | HomeArea[] } | null>(null)
-  const look = areas?.query === query ? areas.state : null
-  const goThere = async () => {
-    setAreas({ query, state: "looking" })
+  const [searched, setSearched] = useState<{ query: string; state: "looking" | "failed" | "done"; areas: HomeArea[]; fresh: Awaited<ReturnType<typeof findNew>> } | null>(null)
+  const look = searched?.query === query ? searched : null
+  // What's typed now, for answers that arrive after they've typed on.
+  const typing = useRef(query)
+  useEffect(() => {
+    typing.current = query
+    return () => { typing.current = "" }
+  }, [query])
+  const searchMap = async () => {
+    if (look?.state === "looking") return
+    const current = () => typing.current === query
+    setSearched({ query, state: "looking", areas: [], fresh: [] })
     try {
-      const { areas: matches, sure } = await findArea(query, near)
-      if (sure) onArea(sure)
-      else setAreas({ query, state: matches })
+      const { areas, sure } = await findArea(query, near)
+      if (!current()) return
+      // "gong cha" might also be a street somewhere: only leave the shops for a place called just that.
+      if (sure && (!shopNamed || q.startsWith(sure.name.toLowerCase()))) { onArea(sure); return }
+      setSearched({ query, state: signedIn ? "looking" : "done", areas, fresh: [] })
+      if (!signedIn) return
+      const fresh = await findNew(query, near).catch(() => [])
+      if (current()) setSearched({ query, state: "done", areas, fresh })
     } catch {
-      setAreas({ query, state: "failed" })
+      if (current()) setSearched({ query, state: "failed", areas: [], fresh: [] })
     }
   }
   const findRef = useRef(find)
@@ -465,37 +480,39 @@ function Results<P extends HomePlace, F>({ query, here, near, entered, findArea,
 
   const q = query.toLowerCase()
   const hits = new Map(local.filter(p => p.name.toLowerCase().includes(q)).map(p => [p.id, p]))
-  for (const p of remote.known) if (!hits.has(p.id) && p.name.toLowerCase().includes(q)) hits.set(p.id, p)
+  for (const p of remote.places) if (!hits.has(p.id) && p.name.toLowerCase().includes(q)) hits.set(p.id, p)
   const ranked = rankPlaces([...hits.values()], () => false).slice(0, 25)
-  const found = remote.found.filter(f => f.name.toLowerCase().includes(q))
-  // Enter: if no shop starts with what they typed, they mean an area.
+  const shopNamed = ranked.some(p => p.name.toLowerCase().startsWith(q))
+  const cities = remote.cities.filter(c => c.name.toLowerCase().startsWith(q.split(",")[0]!.trim()))
+  const areas = [...cities, ...(look?.areas ?? [])]
+  const nothing = look?.state === "done" && look.areas.length === 0 && look.fresh.length === 0
   const pressed = useRef(entered)
   useEffect(() => {
     if (pressed.current === entered) return
     pressed.current = entered
-    if (query.length >= 2 && !ranked.some(p => p.name.toLowerCase().startsWith(q))) void goThere()
+    if (query.length >= 2) void searchMap()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a key press
   }, [entered])
   const mapped = (p: P) => p.lat !== 0 || p.lng !== 0
   return (
     <section className="mh-page mh-results" aria-label="Search results">
-      {query.length >= 2 && (Array.isArray(look) && look.length > 0
-        ? (
-          <ul aria-label="Which one?">{look.map(a => (
-            <li key={a.key}><button type="button" className="mh-li" onClick={() => onArea(a)}><PinIcon /><span className="mh-what"><b>{a.name}</b><span>{a.detail}</span></span></button></li>
-          ))}</ul>
-        ) : (
-          <button type="button" className="mh-li" disabled={look === "looking"} onClick={() => void goThere()}>
-            <PinIcon />
-            <span className="mh-what">
-              <b>go to “{clip(query)}”</b>
-              <span role="status">{look === "looking" ? "looking…" : look === "failed" ? "Couldn’t look that up just now. Tap to try again." : look ? "No city, neighbourhood or street by that name." : "a city, neighbourhood or street"}</span>
-            </span>
-          </button>
-        ))}
+      {areas.length > 0 && (
+        <ul aria-label="Areas">{areas.map(a => (
+          <li key={a.key}><button type="button" className="mh-li" onClick={() => onArea(a)}><PinIcon /><span className="mh-what"><b>{a.name}</b><span>{a.detail}</span></span></button></li>
+        ))}</ul>
+      )}
+      {query.length >= 2 && !(look?.state === "done" && !nothing) && (
+        <button type="button" className="mh-li" disabled={look?.state === "looking"} onClick={() => void searchMap()}>
+          <PinIcon />
+          <span className="mh-what">
+            <b>search the map for “{clip(query)}”</b>
+            <span role="status">{look?.state === "looking" ? "looking…" : look?.state === "failed" ? "Couldn’t look that up just now. Tap to try again." : nothing ? "Nothing on the map by that name." : `a city, a street, or a ${copy.shop} we don’t have yet`}</span>
+          </span>
+        </button>
+      )}
       <ul>{ranked.map(p => <Row key={p.id} place={p} copy={copy} located={!!here && mapped(p)} onOpen={() => (mapped(p) ? onPick(p) : onOpen(`/place/${p.id}`))} />)}</ul>
-      {signedIn && found.length > 0 && <p className="t-label mh-gap">on the map, not here yet</p>}
-      {signedIn && <ul>{found.map(f => (
+      {signedIn && !!look?.fresh.length && <p className="t-label mh-gap">on the map, not here yet</p>}
+      {signedIn && <ul>{look?.fresh.map(f => (
         <li key={f.key}>
           <button type="button" className="mh-li" disabled={opening === f.key} onClick={() => { setOpening(f.key); void openFound(f.item).finally(() => setOpening(null)) }}>
             <span className="mh-what"><b>{f.name}</b><span>{opening === f.key ? "opening…" : f.detail}</span></span>

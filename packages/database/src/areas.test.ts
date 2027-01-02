@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { obviousArea, toAreas } from "./areas.ts"
+import { citiesFrom, obviousArea, toAreas, typedCity } from "./areas.ts"
 
 const hit = (id: number, name: string, lat: number, lon: number, address: Record<string, string>) =>
   ({ place_id: id, name, display_name: `${name}, somewhere`, lat: String(lat), lon: String(lon), boundingbox: [lat - 0.1, lat + 0.1, lon - 0.1, lon + 0.1].map(String), address })
@@ -26,4 +26,32 @@ test("goes straight there when it's near, or the only one; asks when it isn't cl
   assert.equal(obviousArea(areas, { lat: 33.68, lng: -117.83 }), null)
   assert.equal(obviousArea(areas.slice(1), { lat: 33.68, lng: -117.83 })?.detail, "Iowa, United States")
   assert.equal(obviousArea([], null), null)
+})
+
+test("a far better known place wins without asking", () => {
+  const seattle = (importance: number, state: string) => ({ ...hit(importance * 100, "Seattle", 47.6, -122.3, { state, country: "United States" }), importance })
+  assert.ok(obviousArea(toAreas([seattle(0.78, "Washington"), seattle(0.35, "Other")]), null))
+  assert.equal(obviousArea(toAreas([seattle(0.56, "California"), seattle(0.5, "Scotland")]), null), null)
+})
+
+const spot = (city: string, state: string, lat: number, lng: number) => ({ city, state, lat, lng })
+
+test("cities come from our own places: middle of them, biggest first, strays ignored", () => {
+  const rows = [
+    ...Array.from({ length: 20 }, (_, i) => spot("Irvine", i % 4 ? "CA" : "", 33.68 + i / 1000, -117.8 - i / 1000)),
+    spot("irvine", "ca", 12, 12), spot("Irvine", "KY", 37.7, -83.97), spot("", "CA", 1, 1), spot("Irvine", "CA", 0, 0),
+  ]
+  const [first, second, ...rest] = citiesFrom(rows, ["spot", "spots"])
+  assert.equal(first!.detail, "CA · 21 spots")
+  assert.ok(Math.abs(first!.lat - 33.69) < 0.01 && Math.abs(first!.lng + 117.81) < 0.01)
+  assert.equal(second!.detail, "KY · 1 spot")
+  assert.equal(rest.length, 0)
+})
+
+test("recognises a city typed in full, with or without its state, and nothing less", () => {
+  const cities = citiesFrom([spot("Irvine", "CA", 33.6, -117.8), spot("Irvine", "CA", 33.6, -117.8), spot("Irvine", "KY", 37, -84)], ["spot", "spots"])
+  assert.equal(typedCity(cities, "irvine")?.lat, 33.6)
+  assert.equal(typedCity(cities, "Irvine, KY")?.lat, 37)
+  assert.equal(typedCity(cities, "irvi"), null)
+  assert.equal(typedCity(cities, "irvine, tx"), null)
 })
