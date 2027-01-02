@@ -176,7 +176,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           <button type="button" onClick={() => addNew(true)} className="btn btn-secondary" style={{ justifyContent: "flex-start", padding: "0 14px", minHeight: 48 }}>
             ＋ add “{q}”{here ? " · I’m here now" : ""}
           </button>
-          {mapLink("🗺 I’m not there — choose it on the map")}
+          {mapLink("I’m not there — choose it on the map")}
           {here && (
             <button type="button" onClick={() => addNew(false)} style={{ alignSelf: "flex-start", minHeight: 32, padding: 0, background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "var(--c-mid)", textDecoration: "underline", textUnderlineOffset: 3 }}>
               add it without a location
@@ -184,7 +184,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           )}
         </div>
       )}
-      {!picked && !offerNew && mapLink("🗺 not here? choose on map")}
+      {!picked && !offerNew && mapLink("not here? choose on map")}
       {choosing && <MapChooser name={q} start={here} onChoose={chosen} onClose={() => setChoosing(false)} />}
     </>
   )

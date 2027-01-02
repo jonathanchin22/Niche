@@ -50,10 +50,10 @@ export default function PinPlaceButton({ name }: { name: string }) {
       </span>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button type="button" onClick={pinHere} disabled={state === "busy"} className="btn btn-secondary" style={{ padding: "0 16px" }}>
-          {state === "busy" ? "pinning…" : "📍 I’m here — pin it"}
+          {state === "busy" ? "pinning…" : "I’m here — pin it"}
         </button>
         <button type="button" onClick={() => setChoosing(true)} className="btn btn-secondary" style={{ padding: "0 16px" }}>
-          🗺 choose on map
+          choose on map
         </button>
       </div>
       {state === "no-location" && <span className="t-meta" style={{ fontSize: 12 }}>Turn on location to pin it here — or choose it on the map.</span>}
