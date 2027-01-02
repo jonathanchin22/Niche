@@ -16,7 +16,7 @@ insert into places (id, app_id, name, address, city, state, country, lat, lng, g
   -- A city with a café named after it, far from everything else.
   ('10000000-0000-0000-0000-000000000011', 'brew', 'Testville', '1 Main St', 'Testville', 'CA', 'US', 40.1000, -121.0000, 'osm_node_11'),
   ('10000000-0000-0000-0000-000000000012', 'brew', 'Corner Cup', '2 Main St', 'Testville', 'CA', 'US', 40.1010, -121.0010, 'osm_node_12'),
-  ('10000000-0000-0000-0000-000000000013', 'brew', 'Mill Coffee', '3 Main St', 'Testville', null, 'US', 40.1020, -121.0020, 'osm_node_13')
+  ('10000000-0000-0000-0000-000000000013', 'brew', 'Mill Coffee', '3 Main St', 'Testville', '', 'US', 40.1020, -121.0020, 'osm_node_13')
 on conflict (id) do nothing;
 
 insert into follows (follower_id, following_id) values
