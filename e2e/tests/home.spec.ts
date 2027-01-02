@@ -54,7 +54,9 @@ test("today's pick calls from off the map, flies you there, says why, then goes 
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
   const pointer = page.getByRole("button", { name: "for you Fog Lane Coffee, off the map. Go there" })
-  await expect(pointer).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator(".mh-hello")).toBeVisible()
+  await expect(pointer).toBeVisible({ timeout: 4000 }) // calling as you land, not after the welcome card has gone
+  await expect(page.locator(".mh-hello")).toBeVisible()
   await page.screenshot({ path: shot("home-pick-edge") })
   await pointer.click()
   const card = page.getByRole("article", { name: "Fog Lane Coffee" })

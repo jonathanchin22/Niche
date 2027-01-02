@@ -94,6 +94,8 @@ const MENU_PX = 96
 /** The search bar and filters over the top of the map. */
 const HEAD_PX = 110
 const CARD_PX = 234
+/** The welcome card, for its first few seconds. */
+const HELLO_PX = 92
 /** The line on a picked place's card. */
 const PICK_LINE_PX = 30
 /** Each way from you: far enough for a pick to be a little trip. */
@@ -233,15 +235,14 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
     return () => { clearTimeout(t); ctrl.abort() }
   }, [bounds, here, add])
 
-  // Somewhere a little further out to go and look at, once a day.
+  // Somewhere a little further out to go and look at, once a day. Looked for alongside the map itself, so it calls as soon as the map is up.
   const [pick, setPick] = useState<(Picked<P> & { seen: boolean }) | null>(null)
-  const arrivedAt = phase === "ready" ? here : null
   useEffect(() => {
-    if (!arrivedAt) return
+    if (!here) return
     const ctrl = new AbortController()
     const day = today()
     const key = `${storageKey}:pick`
-    live.current.load(around(arrivedAt, PICK_DEG), arrivedAt, ctrl.signal).then(({ places }) => {
+    live.current.load(around(here, PICK_DEG), here, ctrl.signal).then(({ places }) => {
       if (ctrl.signal.aborted) return
       const { taste, friendPlaceIds, isQuiet: quietly } = live.current
       const was = readPick(key, day)
@@ -252,7 +253,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
       setPick({ ...found, seen: !!was?.seen })
     }, () => { /* No pick today is fine: the map works without one. */ })
     return () => ctrl.abort()
-  }, [arrivedAt, add, storageKey])
+  }, [here, add, storageKey])
   const pickOpen = !!pick && selectedId === pick.place.id
   const pickOpened = useRef(false)
   useEffect(() => {
@@ -265,7 +266,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
       setPick({ ...pick, seen: true })
     }
   }, [pick, pickOpen, storageKey])
-  const callingId = pick && !pick.seen && !greeting && !filter && phase === "ready" ? pick.place.id : null
+  const callingId = pick && !pick.seen && !filter && (phase === "opening" || phase === "ready") ? pick.place.id : null
 
   const everyone = useMemo(() => [...known.values()], [known])
   const quiet = useCallback((p: P) => !isRated(p) && !saved.has(p.id) && isQuiet(p), [isQuiet, saved])
@@ -370,7 +371,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           key={`${here.lat},${here.lng}`}
           center={here} pins={pins} theme={theme} label={`Map of ${copy.place[1]} near you`} noun={copy.place}
           height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={11}
-          coveredAbove={HEAD_PX} coveredBelow={selected ? CARD_PX + MENU_PX + (pickOpen ? PICK_LINE_PX : 0) : MENU_PX} focus={focus}
+          coveredAbove={HEAD_PX} coveredBelow={selected ? CARD_PX + MENU_PX + (pickOpen ? PICK_LINE_PX : 0) : greeting ? HELLO_PX + MENU_PX : MENU_PX} focus={focus}
           intro={openZoom} onIntroEnd={arrived} onUnavailable={unavailable}
           onCameraChange={setCamera} selectedId={selectedId} onSelect={select}
         />
