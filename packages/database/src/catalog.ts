@@ -6,7 +6,7 @@
 // scripts/classify-places.mjs can later refine it with a model.
 
 import type { AppId } from "@niche/shared-types"
-import { BOBA_NAMES, distanceMetres, overpassQuery, type LatLng, type NearbyKind } from "./nearby"
+import { BOBA_NAMES, distanceMetres, overpassSeedQuery, type LatLng, type NearbyKind } from "./nearby"
 
 type SupabaseClient = any // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -39,9 +39,9 @@ export interface CatalogPlace {
   distance_m: number
 }
 
-const COFFEE_CHAINS = /^(starbucks|peet'?s|dunkin|tim hortons|costa|caribou|dutch bros|the coffee bean|coffee bean & tea leaf|pret|mcdonald'?s|mccaf[eé]|panera|biggby|scooter'?s|second cup|gloria jean'?s|krispy kreme|philz|blue bottle|la colombe|joe & the juice|black rifle|7 brew|human bean|ziggi'?s|paris baguette|85°c|tous les jours|java city|capital one caf|nordstrom|corner bakery|einstein bros|seattle'?s best|tully'?s)/i
+const COFFEE_CHAINS = /^(starbucks|peet'?s|dunkin|tim hortons|costa|caribou|dutch bros|the coffee bean|coffee bean & tea leaf|pret|mcdonald'?s|mccaf[eé]|panera|biggby|scooter'?s|second cup|gloria jean'?s|krispy kreme|philz|blue bottle|la colombe|joe & the juice|black rifle|7 brew|human bean|ziggi'?s|paris baguette|85°c|tous les jours|java city|capital one caf|nordstrom|corner bakery|einstein bros|seattle'?s best|tully'?s|country style|coffee time|(a\.? ?l\.? )?van houtte|robin'?s donuts|blenz|waves coffee|good earth coffee)/i
 export const BOBA_CHAINS = /^(gong ?cha|chatime|kung ?fu tea|sharetea|coco (fresh|bubble|tea)|lollicup|tastea|omomo|bambu|macu|ding tea|bober tea|tiger ?sugar|7 ?leaves|happy ?lemon|boba guys|yi ?fang|the alley|heytea|chagee|xing ?fu tang|presotea|machi machi|tp ?tea|wushiland|ten ren|quickly|lollicup|boba time|it'?s boba time|sunright|teaspoon|feng cha|molly ?tea|kung fu tea)/i
-const SPECIALTY_HINTS = /roast|espresso|brew bar|coffee bar|coffee co|coffee lab|coffee works|single origin|pour ?over/i
+const SPECIALTY_HINTS = /roast|torr[eé]f|br[uû]lerie|espresso|brew bar|coffee bar|coffee co|coffee lab|coffee works|single origin|pour ?over/i
 // Dessert, juice and bowl shops that OSM often tags as cafés. A coffee word in the name overrides this.
 const NOT_COFFEE_NAMES = /funnel cake|gelato|creamistry|ice cream|smoothie|juice\b|juicery|nutrition|superfood|a[cç]a[ií]|\bbowls?\b|protein|\bch[eè] |macaron|cr[eê]pe|tea room/i
 const BOBA_PATTERN = new RegExp(BOBA_NAMES, "i")
@@ -104,7 +104,7 @@ export async function fetchOverpassElements(
   { endpoints = DEFAULT_OVERPASS, userAgent = "NicheApp/1.0 (+https://github.com/jonathanchin22/Niche)", timeoutMs = 12_000 }:
     { endpoints?: string[]; userAgent?: string; timeoutMs?: number } = {}
 ): Promise<OsmElement[] | null> {
-  const query = overpassQuery(niche, at, radius)
+  const query = overpassSeedQuery(niche, at, radius)
   for (const url of endpoints) {
     try {
       const res = await fetch(`${url}?${new URLSearchParams({ data: query })}`, {
@@ -113,6 +113,7 @@ export async function fetchOverpassElements(
       })
       if (!res.ok) continue
       const json = await res.json()
+      if (overpassFailed(json)) continue
       return Array.isArray(json.elements) ? json.elements : []
     } catch {
       // try the next mirror
@@ -121,8 +122,19 @@ export async function fetchOverpassElements(
   return null
 }
 
+/** Overpass reports running out of time or memory in a remark, on a response that otherwise looks complete. */
+export function overpassFailed(json: { remark?: string }) {
+  return /error/i.test(json.remark ?? "")
+}
+
+/** The country in an overpassSeedQuery() answer, or "" when it has none (at sea, or areas still loading). */
+export function countryOf(elements: OsmElement[]): string {
+  const code = elements.find(el => el.type === "area" && el.tags?.["admin_level"] === "2")?.tags?.["ISO3166-1"] ?? ""
+  return /^[A-Z]{2}$/.test(code) ? code : ""
+}
+
 /** An OpenStreetMap feature as import_osm_places() takes it, classified; null without a name or position. */
-export function toImportRow(niche: NearbyKind, el: OsmElement) {
+export function toImportRow(niche: NearbyKind, el: OsmElement, country: string) {
   const t = el.tags ?? {}
   const lat = el.lat ?? el.center?.lat
   const lng = el.lon ?? el.center?.lon
@@ -137,6 +149,7 @@ export function toImportRow(niche: NearbyKind, el: OsmElement) {
     address: [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "),
     city: t["addr:city"] ?? "",
     state: t["addr:state"] ?? "",
+    country,
     lat, lng,
     kind: c.kind,
     relevant: c.relevant,
@@ -167,9 +180,10 @@ async function seedCell(
 
   const elements = await fetchOverpassElements(niche, at, niche === "cafe" ? 1_500 : 3_000, { endpoints: overpassEndpoints })
   if (!elements) return false
+  const country = countryOf(elements)
   const seen = new Set<string>()
   const rows = elements
-    .map(el => toImportRow(niche, el))
+    .map(el => toImportRow(niche, el, country))
     .filter((r): r is NonNullable<ReturnType<typeof toImportRow>> => !!r && !seen.has(r.osm_id) && !!seen.add(r.osm_id))
   for (let i = 0; i === 0 || i < rows.length; i += 150) {
     const { error } = await supabase.rpc("import_osm_places", { p_app_id: app_id, p_cell: cell, p_places: rows.slice(i, i + 150) })
@@ -273,12 +287,12 @@ export async function getNearbyCatalog(
  */
 export async function importFoundPlace(
   supabase: SupabaseClient,
-  { app_id, place }: { app_id: AppId; place: { google_place_id: string; name: string; address?: string; city?: string; state?: string; lat: number; lng: number } }
+  { app_id, place }: { app_id: AppId; place: { google_place_id: string; name: string; address?: string; city?: string; state?: string; country: string; lat: number; lng: number } }
 ): Promise<string | null> {
   const { error } = await supabase.rpc("import_osm_places", {
     p_app_id: app_id,
     p_cell: null,
-    p_places: [{ osm_id: place.google_place_id, name: place.name, address: place.address ?? "", city: place.city ?? "", state: place.state ?? "", lat: place.lat, lng: place.lng }],
+    p_places: [{ osm_id: place.google_place_id, name: place.name, address: place.address ?? "", city: place.city ?? "", state: place.state ?? "", country: place.country, lat: place.lat, lng: place.lng }],
   })
   if (error) throw error
   const { data } = await supabase

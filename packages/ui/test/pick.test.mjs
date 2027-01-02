@@ -1,10 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { importTs } from "../../../scripts/lib/import-ts.mjs"
-import { nestleScores, scoreRadius } from "../src/map/cluster.ts"
 import { edgePoint } from "../src/map/edge.ts"
 
 const { NO_TASTE, PICK_RANGE_M, pickForYou, pickWords } = await importTs(new URL("../src/home/pick.ts", import.meta.url).pathname)
+const { nestleScores, scoreRadius } = await importTs(new URL("../src/map/cluster.ts", import.meta.url).pathname)
 const rand = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const place = (id, avg_score, distance_m = 5000, review_count = avg_score == null ? 0 : 5) => ({ id, avg_score, review_count, distance_m })
 const ask = (places, over = {}) => pickForYou(places, { taste: NO_TASTE, friends: new Set(), isQuiet: () => false, day: "2027-1-2", ...over })

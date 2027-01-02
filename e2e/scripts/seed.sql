@@ -71,5 +71,3 @@ insert into inline_images (id, user_id, mime, data) values
   ('50000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 'image/svg+xml', 'PHN2Zy8+')
 on conflict (id) do nothing;
 update profiles set avatar_url = '/api/image/50000000-0000-0000-0000-000000000001' where username = 'priya';
-insert into places (id, app_id, name, address, city, state, country, lat, lng, google_place_id, kind) values ('30000000-0000-0000-0000-000000000009','boba','Moon Lake Tea','1 Moon St','San Francisco','CA','US',37.7300,-122.4600,'osm_node_7009','casual');
-insert into reviews (id, app_id, user_id, place_id, score, item_name, category, tags, toppings, created_at) values ('40000000-0000-0000-0000-000000000099','boba','00000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000009',9.3,'Matcha milk tea','matcha','{}','{}',now()-interval '9 days');

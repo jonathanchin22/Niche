@@ -12,11 +12,10 @@ import { createReview, uploadReviewPhotos, upsertPlace } from "@niche/database"
 import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes } from "@niche/shared-types"
 import { BobaCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
-import ToppingPicker from "./ToppingPicker"
+import OrderFields from "./OrderFields"
 import { useShopMenu } from "./useShopMenu"
-import { APP_ID, ICE_LEVELS, SUGAR_LEVELS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
-
-const TASTING_NOTES = ["creamy", "chewy", "fruity", "floral", "rich", "light", "not too sweet", "refreshing"] as const
+import { APP_ID, formatScore, inferDrinkType } from "@/lib/boba"
+import { tasteOf } from "@/lib/order"
 
 export interface RecentPlace extends PickedPlace { id: string }
 
@@ -63,7 +62,6 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   }
 
   const pickPlace = (p: PickedPlace) => { setPlace(p); setShopQuery(p.name) }
-  const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t])
 
   const menu = useShopMenu(place)
   const needle = drink.trim().toLowerCase()
@@ -88,12 +86,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         // A typed name that wasn't picked from search is saved as-is (deduped by name).
         const chosen: PickedPlace = place && place.name === typedName
           ? place
-          : { name: typedName, address: "", city: "", state: "", lat: 0, lng: 0, google_place_id: null }
+          : { name: typedName, address: "", city: "", state: "", country: "", lat: 0, lng: 0, google_place_id: null }
 
         const saved = await upsertPlace(supabase, {
           app_id: APP_ID,
           ...chosen,
-          country: "US",
           foursquare_id: null,
           cover_image_url: null,
         })
@@ -110,14 +107,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           tags,
           image_urls: imageUrls,
           toppings,
-          // Only what was actually picked — no invented defaults.
-          taste_attributes: sugar != null || ice || drinkType
-            ? ({
-                ...(drinkType ? { drink_type: drinkType } : {}),
-                ...(sugar != null ? { sugar_level: sugar } : {}),
-                ...(ice ? { ice_level: ice } : {}),
-              } as BobaTasteAttributes)
-            : null,
+          taste_attributes: tasteOf(null, { sugar, ice, kind: drinkType }) as BobaTasteAttributes | null,
         })
 
         track("cup_logged", {
@@ -203,35 +193,8 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           {error?.at === "how" && <p role="alert" className="rise" style={{ paddingTop: 6, fontSize: 14, fontWeight: 600 }}>{error.text}</p>}
         </div>
 
-        <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-          <legend className="t-label" style={{ marginBottom: 10 }}>sugar</legend>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6 }}>
-            {SUGAR_LEVELS.map(s => (
-              <button key={s} type="button" className="pill" aria-pressed={sugar === s} onClick={() => setSugar(sugar === s ? null : s)}
-                style={{ justifyContent: "center", padding: 0 }}>{s}%</button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-          <legend className="t-label" style={{ marginBottom: 10 }}>ice</legend>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {ICE_LEVELS.map(i => (
-              <button key={i} type="button" className="pill" aria-pressed={ice === i} onClick={() => setIce(ice === i ? null : i)}>{iceLabel(i)}</button>
-            ))}
-          </div>
-        </fieldset>
-
-        <ToppingPicker shopName={place?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
-
-        <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-          <legend className="t-label" style={{ marginBottom: 10 }}>tasted</legend>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {TASTING_NOTES.map(t => (
-              <button key={t} type="button" className="pill" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>
-            ))}
-          </div>
-        </fieldset>
+        <OrderFields value={{ sugar, ice, toppings, tags }} shopName={place?.name ?? null} shopToppings={menu.toppings}
+          onChange={o => { if (o.sugar !== undefined) setSugar(o.sugar); if (o.ice !== undefined) setIce(o.ice); if (o.toppings) setToppings(o.toppings); if (o.tags) setTags(o.tags) }} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <label htmlFor="note" className="t-label">a note to future you</label>

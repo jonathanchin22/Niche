@@ -98,7 +98,10 @@ export default async function ReviewPage({ params, searchParams }: { params: { i
         userId={user.id}
         isOwn={r.user_id === user.id}
         photos={photos}
-        editable={{ item_name: r.item_name ?? "", score: Number(r.score), note: r.note ?? null }}
+        editable={{
+          item_name: r.item_name ?? "", score: Number(r.score), note: r.note ?? null, tags: r.tags ?? [],
+          place: r.place ? { name: r.place.name, address: "", city: r.place.city ?? "", state: r.place.state ?? "", country: "", lat: Number(r.place.lat ?? 0), lng: Number(r.place.lng ?? 0), google_place_id: r.place.google_place_id ?? null } : null,
+        }}
         shareTitle={`${name} · ${placeLabel(r.place) || "brew."}`}
         initialCheers={r.upvotes_count ?? 0}
         initialCheered={r.user_vote === 1}

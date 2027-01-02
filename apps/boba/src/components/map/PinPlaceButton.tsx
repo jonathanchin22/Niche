@@ -18,12 +18,12 @@ export default function PinPlaceButton({ name }: { name: string }) {
   const [state, setState] = useState<"idle" | "busy" | "no-location" | "error">("idle")
   const [choosing, setChoosing] = useState(false)
 
-  const save = async (spot: { lat: number; lng: number; address: string; city: string; state: string }, how: "here" | "map") => {
+  const save = async (spot: { lat: number; lng: number; address: string; city: string; state: string; country: string }, how: "here" | "map") => {
     try {
       // Same name, no OSM id: find_or_create_place updates this row's location.
       await upsertPlace(createClient(), {
         app_id: APP_ID, name, address: spot.address, city: spot.city, state: spot.state,
-        country: "US", lat: spot.lat, lng: spot.lng, google_place_id: null, foursquare_id: null, cover_image_url: null,
+        country: spot.country, lat: spot.lat, lng: spot.lng, google_place_id: null, foursquare_id: null, cover_image_url: null,
       })
       track("cafe_pinned", { how })
       setChoosing(false)
@@ -39,7 +39,7 @@ export default function PinPlaceButton({ name }: { name: string }) {
     const pos = await getCurrentPosition()
     if (!pos) { setState("no-location"); return }
     const where = await addressAt(pos.lat, pos.lng)
-    await save({ lat: pos.lat, lng: pos.lng, address: where?.address ?? "", city: where?.city ?? "", state: where?.state ?? "" }, "here")
+    await save({ lat: pos.lat, lng: pos.lng, address: where?.address ?? "", city: where?.city ?? "", state: where?.state ?? "", country: where?.country ?? "" }, "here")
   }
 
   return (
