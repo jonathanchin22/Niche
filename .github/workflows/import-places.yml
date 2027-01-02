@@ -102,10 +102,14 @@ jobs:
           o = json.load(open('overture.json'))
           print('LOOK states', collections.Counter((p['country'], p['state']) for p in o).most_common(25))
           print('LOOK confidence', sum(p['confidence'] >= 0.6 for p in o), len(o))
-          want = re.compile(r'detour|^synonym|durand coffee|selo |phin coffee|escape coffee|the hub coffee|redshift|citizens of chelsea|auntea|little tea|teazzi|bako|desouro|mameya|kona lo|moongoat|stereoscope|delta cafe|pilot coffee', re.I)
-          for f in sorted(glob.glob('places-out/b*-*.json')):
-              for r in json.load(open(f)):
-                  if want.search(r[1]): print('LOOK', f[11:15], json.dumps(r[:7] + r[9:], ensure_ascii=False))
+          import random
+          by = {p['id']: p for p in o}
+          rows = [r for f in sorted(glob.glob('places-out/boba-*.json')) for r in json.load(open(f)) if r[0].startswith('ovm')]
+          cats = collections.Counter(by[r[0][4:]]['category'] for r in rows)
+          print('LOOK boba categories', cats.most_common(60))
+          random.seed(1)
+          odd = [r for r in rows if by[r[0][4:]]['category'] not in ('bubble_tea_shop',)]
+          for r in random.sample(odd, 260): print('LOOK', by[r[0][4:]]['category'], '|', r[1])
           PY
 
       - name: Keep the batches
