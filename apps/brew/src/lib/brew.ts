@@ -1,10 +1,10 @@
 import { formatDistanceToNowStrict } from "date-fns"
 import type { Review, User } from "@niche/shared-types"
+import { HOME_PLACE_ID } from "./home"
+
+export { HOME_PLACE_ID }
 
 export const APP_ID = "brew" as const
-
-/** Home-brew logs share one place row per app (see ReviewForm). */
-export const HOME_PLACE_ID = "brew_home"
 
 export function isHomePlace(place: { google_place_id?: string | null } | null | undefined) {
   return place?.google_place_id === HOME_PLACE_ID

@@ -157,6 +157,7 @@ Together these make the web apps measurable, store-ready and noticeably stickier
   - Unreviewed cafés get their own pages, with a "first logged by" credit.
   - A map in each app's colours (MapLibre + OpenFreeMap, no API key).
   - A Claude classification job, switched on once its keys are added.
+- **Done: "your palate" on brew**, the first slice of Phase 3 item 3. A palate page (`/palate`, and `/profile/<username>/palate` for friends) reads someone's cups: the notes they reach for, their drink and café, how they use the scale, and friends' best cups that match it at cafés they haven't tried. Linked from the profile header. Boba's version (sugar, ice, toppings) is the natural follow-up.
 - **Waiting on the owner:**
   - PostHog, Sentry and support email keys in Vercel.
   - Leaked-password protection in the Supabase dashboard.
