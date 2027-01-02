@@ -19,12 +19,12 @@ export interface NamedPin {
 export interface Box { left: number; right: number; top: number; bottom: number }
 export interface Obstacle { x: number; y: number; r: number; minor?: boolean }
 
-const SIDES: Side[] = ["below", "right", "left", "above"]
+export const SIDES: readonly Side[] = ["below", "right", "left", "above"]
 const GAP = 3
 /** Room kept between names, across and down, so they read one at a time. */
 const AIR = { x: 14, y: 12 }
 /** Names may sit this close to another pin. */
-const SNUG = { x: 3, y: 1 }
+export const SNUG = { x: 3, y: 1 }
 
 /** Where a name's box goes for a side (the CSS in places-map.css does the same). */
 export function nameBox({ x, y, r, w, h }: Omit<NamedPin, "id" | "rank">, side: Side): Box {
@@ -34,20 +34,24 @@ export function nameBox({ x, y, r, w, h }: Omit<NamedPin, "id" | "rank">, side: 
   return { left: x - r - GAP - w, right: x - r - GAP, top: y - h / 2, bottom: y + h / 2 }
 }
 
-const overlaps = (a: Box, b: Box, room: { x: number; y: number }) => a.left < b.right + room.x && a.right > b.left - room.x && a.top < b.bottom + room.y && a.bottom > b.top - room.y
+export const markBox = (o: Omit<Obstacle, "minor">): Box => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r })
+export const overlaps = (a: Box, b: Box, room: { x: number; y: number }) => a.left < b.right + room.x && a.right > b.left - room.x && a.top < b.bottom + room.y && a.bottom > b.top - room.y
+
+/** The map's size, and how much of its top and bottom is under something else. */
+export interface Screen { width: number; height: number; coveredAbove?: number; coveredBelow?: number }
+export const inSight = (b: Box, s: Screen) => b.left >= 2 && b.right <= s.width - 2 && b.top >= 2 + (s.coveredAbove ?? 0) && b.bottom <= s.height - 2 - (s.coveredBelow ?? 0)
 
 /**
  * As many names as fit: each tries below, right, left, then above its pin, and
  * is left out if it would crowd another name, cover a pin, leave the screen or
  * go under what covers its top and bottom. Most important first, so crowding hides the least important names.
  */
-export function placeNames(pins: readonly NamedPin[], obstacles: readonly Obstacle[], screen: { width: number; height: number; coveredAbove?: number; coveredBelow?: number }): Map<string, Side> {
+export function placeNames(pins: readonly NamedPin[], obstacles: readonly Obstacle[], screen: Screen): Map<string, Side> {
   const placed = new Map<string, Side>()
   const names: Box[] = []
-  const boxOf = (o: Obstacle): Box => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r })
-  const marks = obstacles.map(boxOf)
-  const major = obstacles.filter(o => !o.minor).map(boxOf)
-  const onScreen = (b: Box) => b.left >= 2 && b.right <= screen.width - 2 && b.top >= 2 + (screen.coveredAbove ?? 0) && b.bottom <= screen.height - 2 - (screen.coveredBelow ?? 0)
+  const marks = obstacles.map(markBox)
+  const major = obstacles.filter(o => !o.minor).map(markBox)
+  const onScreen = (b: Box) => inSight(b, screen)
   for (const p of [...pins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1))) {
     if (p.x < -p.r || p.y < -p.r || p.x > screen.width + p.r || p.y > screen.height + p.r) continue
     const clearOf = (these: readonly Box[]) => SIDES.find(s => {
