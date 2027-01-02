@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./server": "./src/server.ts"
+    "./server": "./src/server.ts",
+    "./use-google-enabled": "./src/use-google-enabled.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -6,6 +6,7 @@ import BackButton from "@/components/ui/BackButton"
 import { SleepyPearl } from "@/components/ui/Doodles"
 import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, iceLabel, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/boba"
+import { shownToppings } from "@/lib/toppings"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
 import ProfileTabs, { type ProfileTab } from "./ProfileTabs"
@@ -142,7 +143,7 @@ function usualOrder(reviews: Cup[]) {
   }
   const sugar = mode(reviews.map(r => r.taste_attributes?.sugar_level).filter((v): v is NonNullable<typeof v> => v != null))[0]
   const ice = mode(reviews.map(r => r.taste_attributes?.ice_level).filter((v): v is NonNullable<typeof v> => !!v))[0]
-  const toppings = mode(reviews.flatMap(r => r.toppings ?? []).filter(t => t !== "no topping")).slice(0, 2)
+  const toppings = mode(reviews.flatMap(r => shownToppings(r.toppings))).slice(0, 2)
   const out = [
     ...(sugar != null ? [`${sugar}% sugar`] : []),
     ...(ice ? [iceLabel(ice)] : []),

@@ -1,13 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
-import { getFirstLog, getFollowing, getPlaceById, getPlaceReviews } from "@niche/database"
+import { getFirstLog, getFollowing, getPlaceById, getPlaceReviews, getShopLogs } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import BackButton from "@/components/ui/BackButton"
 import PlaceMapCard from "@/components/map/PlaceMapCard"
 import PinPlaceButton from "@/components/map/PinPlaceButton"
 import { CupTile, PlusIcon, SectionHeading } from "@/components/ui/Primitives"
-import { formatScore, isHomePlace, type Cup, type Person } from "@/lib/boba"
+import { APP_ID, formatScore, isHomePlace, type Cup, type Person } from "@/lib/boba"
+import { buildShopMenu } from "@/lib/toppings"
 
 export default async function PlacePage({ params }: { params: { id: string } }) {
   const { supabase, user } = await getServerSession()
@@ -20,6 +21,8 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
     getFirstLog(supabase, params.id).catch(() => null),
   ])
   if (!place || isHomePlace(place)) notFound()
+
+  const { toppings } = buildShopMenu(await getShopLogs(supabase, { app_id: APP_ID, shop: { name: place.name, google_place_id: place.google_place_id ?? null } }))
 
   const reviews = items.map(i => i.review).filter(Boolean) as Cup[]
   const circle = new Set([user.id, ...following.map((f: Person) => f.id)])
@@ -126,6 +129,13 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
               <span className="t-score" style={{ fontSize: 22, width: 40, textAlign: "right" }}>{formatScore(m.avg)}</span>
             </div>
           ))}
+        </section>
+      )}
+
+      {toppings.length > 0 && (
+        <section style={{ padding: "34px 24px 0" }}>
+          <h2 className="t-section" style={{ marginBottom: 12 }}>toppings logged here</h2>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{toppings.map(t => <span key={t} className="taste">{t}</span>)}</div>
         </section>
       )}
 

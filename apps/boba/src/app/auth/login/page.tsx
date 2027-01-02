@@ -4,6 +4,7 @@ import { track } from "@niche/analytics"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient, signIn, signInWithOAuth, signUp } from "@niche/auth/client"
+import { useGoogleEnabled } from "@niche/auth/use-google-enabled"
 import { Wordmark } from "@/components/home/Cover"
 
 type Mode = "login" | "signup"
@@ -18,6 +19,8 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null)
+  const googleEnabled = useGoogleEnabled()
 
   // After signing in, send people who haven't joined boba yet to the one-tap join screen.
   async function routeAfterAuth() {
@@ -39,8 +42,12 @@ export default function LoginPage() {
     setLoading(true)
     try {
       if (mode === "signup") {
-        await signUp({ email, password, username, display_name: displayName, source_app_id: "boba" })
+        const { needsEmailConfirmation } = await signUp({
+          email, password, username, display_name: displayName, source_app_id: "boba",
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        })
         track("signed_up", { method: "email" })
+        if (needsEmailConfirmation) { setConfirmEmail(email); return }
         router.push("/")
       } else {
         await signIn({ email, password })
@@ -74,10 +81,16 @@ export default function LoginPage() {
         <p className="t-hand" style={{ fontSize: 23, color: "var(--c-mid)" }}>bubble tea, ranked by fans</p>
       </section>
 
-      {!showEmail ? (
+      {confirmEmail ? (
+        <div role="status" style={{ display: "flex", flexDirection: "column", gap: 10, padding: "28px 24px 0", textAlign: "center" }}>
+          <p className="t-title" style={{ fontSize: 24 }}>check your email</p>
+          <p className="t-meta" style={{ lineHeight: 1.5 }}>We sent a link to {confirmEmail}. Open it to finish creating your account.</p>
+          <button type="button" onClick={() => { setConfirmEmail(null); setMode("login") }} className="btn btn-secondary">back to sign in</button>
+        </div>
+      ) : !showEmail ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "26px 24px 0" }}>
-          <button type="button" onClick={handleGoogle} className="btn btn-primary">continue with Google</button>
-          <button type="button" onClick={() => setShowEmail(true)} className="btn btn-secondary">use email instead</button>
+          {googleEnabled && <button type="button" onClick={handleGoogle} className="btn btn-primary">continue with Google</button>}
+          <button type="button" onClick={() => setShowEmail(true)} className={googleEnabled ? "btn btn-secondary" : "btn btn-primary"}>{googleEnabled ? "use email instead" : "continue with email"}</button>
           {error && <p role="alert" className="t-meta" style={{ textAlign: "center" }}>{error}</p>}
         </div>
       ) : (
