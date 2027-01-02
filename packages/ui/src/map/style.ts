@@ -30,7 +30,7 @@ function classIn(classes: string[]): ExpressionSpecification {
 
 /**
  * A quiet base map for finding cafés and tea shops, in the app's own colours.
- * Homes, shopping streets, campuses, parks and water each have their own tint,
+ * Homes, shopping streets, campuses, parks and water each have their own shade,
  * and highways, borders and bold place names tell one part of town from another. No shop icons or road
  * shields; the app's own pins are the points of interest.
  */
