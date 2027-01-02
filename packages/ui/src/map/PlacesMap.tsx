@@ -185,7 +185,9 @@ export default function PlacesMap({
   // Latest props, so the map doesn't rebuild when a parent re-renders.
   const latest = useRef({ pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom })
   latest.current = { pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom }
-  // While the opening plays: the places it shows, and how to end it.
+  // While the opening plays: the places it shows, and how to end it. `heading` outlives a skip that comes before the map is up.
+  const heading = useRef<number | null>(null)
+  if (intro) heading.current = intro.toZoom
   const opening = useRef<{ ids: string[]; playing: boolean; end: () => void } | null>(null)
   const opened = useRef(false)
   const selectedRef = useRef(selectedId)
@@ -386,7 +388,12 @@ export default function PlacesMap({
     if (!ready || !map || !lib) return
     if (!intro) {
       // Skipped: go straight to where it was heading.
-      opening.current?.end()
+      if (opening.current) opening.current.end()
+      else if (heading.current != null && !opened.current) {
+        opened.current = framed.current = true
+        map.jumpTo({ center: [center.lng, center.lat], zoom: heading.current, padding: { top: 0, left: 0, right: 0, bottom: coveredBelow } })
+        latest.current.onIntroEnd?.()
+      }
       return
     }
     if (opened.current) return

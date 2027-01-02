@@ -22,6 +22,20 @@ test("home opens on the map, pulls back from you, and a café is two taps away",
   await page.screenshot({ path: shot("home-opening") })
   await expect(hello(page)).toBeVisible({ timeout: 20_000 })
   await page.screenshot({ path: shot("home-arrived") })
+  // What the base map really drew (tiles come from the network, so this reports rather than fails).
+  await page.waitForTimeout(2500)
+  const png = (await map.screenshot()).toString("base64")
+  console.log("map colours", await page.evaluate(async src => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${src}`
+    await img.decode()
+    const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d")!
+    c.drawImage(img, 0, 0)
+    const { data } = c.getImageData(0, 0, img.width, img.height)
+    const n: Record<string, number> = {}
+    for (let i = 0; i < data.length; i += 4) { const k = [data[i], data[i + 1], data[i + 2]].join(","); n[k] = (n[k] ?? 0) + 1 }
+    return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}:${((v * 400) / data.length).toFixed(1)}%`).join("  ")
+  }, png))
 
   await map.getByRole("button", { name: /^Sightglass, / }).click()
   const card = page.getByRole("article", { name: "Sightglass" })
@@ -41,7 +55,7 @@ test("big chains are tucked away until you ask", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
-  await expect(page.getByText(/big chains? tucked away/)).toBeVisible()
+  await expect(page.locator(".mh-hello")).toContainText(/big chains? tucked away/)
   await page.getByRole("button", { name: "list", exact: true }).click()
   const list = page.getByRole("region", { name: "cafés", exact: true })
   await expect(list.getByRole("button", { name: /Four Barrel Coffee/ })).toBeVisible()

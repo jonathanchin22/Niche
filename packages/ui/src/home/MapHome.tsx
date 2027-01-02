@@ -78,8 +78,9 @@ const CARD_PX = 190
 const metres = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`)
 const score = (n: number) => (n >= 9.95 ? "10" : n.toFixed(1))
 const plural = (n: number, [one, many]: [string, string]) => `${n} ${n === 1 ? one : many}`
+/** A box reaching `deg` each way: square on the ground, but never wider than `deg` × 1.03, so a first look still counts as a small view that gets filled in. */
 const around = (c: LatLng, deg: number): Bounds => {
-  const lng = deg / Math.cos((c.lat * Math.PI) / 180)
+  const lng = Math.min(deg * 1.03, deg / Math.cos((c.lat * Math.PI) / 180))
   return { west: c.lng - lng, south: c.lat - deg, east: c.lng + lng, north: c.lat + deg }
 }
 

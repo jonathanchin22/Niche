@@ -49,6 +49,8 @@ http.createServer((req, res) => {
   }
 
   if (req.url.startsWith("/rest/v1")) {
+    // Signed-out requests carry the project's anon key, not a user's JWT: PostgREST's anon role.
+    if (!/^Bearer [^.]+\.[^.]+\.[^.]+$/.test(auth)) delete req.headers.authorization
     const proxy = http.request({
       host: POSTGREST.hostname, port: POSTGREST.port, method: req.method,
       path: req.url.slice("/rest/v1".length) || "/",
