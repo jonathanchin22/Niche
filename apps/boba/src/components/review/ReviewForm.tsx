@@ -230,7 +230,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </div>
         </fieldset>
 
-        <ToppingPicker shopName={shop?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
+        <ToppingPicker shopName={place?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
           <legend className="t-label" style={{ marginBottom: 10 }}>tasted</legend>

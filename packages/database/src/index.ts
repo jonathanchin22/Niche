@@ -551,8 +551,10 @@ export async function deleteReview(
 
 export async function updateReview(
   supabase: SupabaseClient,
-  { review_id, updates }: {
+  { review_id, user_id, updates }: {
     review_id: string
+    /** The author: only your own reviews can be changed (the database enforces it too). */
+    user_id: string
     updates: { item_name?: string | null; score?: number; body?: string | null; note?: string | null; tags?: string[]; image_urls?: string[] }
   }
 ) {
@@ -563,6 +565,7 @@ export async function updateReview(
     .from("reviews")
     .update({ ...restUpdates, ...(normalizedNote !== undefined ? { note: normalizedNote } : null), updated_at: new Date().toISOString() })
     .eq("id", review_id)
+    .eq("user_id", user_id)
     .select()
     .single()
   if (error) throw error

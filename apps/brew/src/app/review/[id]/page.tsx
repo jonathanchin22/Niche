@@ -89,6 +89,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
         reviewId={r.id}
         userId={user.id}
         isOwn={r.user_id === user.id}
+        editable={{ item_name: r.item_name ?? "", score: Number(r.score), note: r.note ?? null }}
         author={r.user?.username ? { id: r.user_id, username: r.user.username } : null}
         shareTitle={`${name} · ${placeLabel(r.place) || "brew."}`}
         initialCheers={r.upvotes_count ?? 0}

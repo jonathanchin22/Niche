@@ -5,7 +5,8 @@ import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
-import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview } from "@niche/database"
+import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, updateReview } from "@niche/database"
+import { EditReview, type ReviewEdit } from "@niche/ui/review"
 import SafetyMenu from "@/components/safety/SafetyMenu"
 import { Avatar, BookmarkIcon, CheersIcon } from "@/components/ui/Primitives"
 import { timeAgo, type CupComment } from "@/lib/brew"
@@ -14,6 +15,8 @@ interface Props {
   reviewId: string
   userId: string
   isOwn: boolean
+  /** What its author can change. */
+  editable: ReviewEdit
   author: { id: string; username: string } | null
   shareTitle: string
   initialCheers: number
@@ -33,6 +36,7 @@ export default function ReviewInteractions(props: Props) {
   const [sending, startSending] = useTransition()
   const [deleting, startDeleting] = useTransition()
   const [copied, setCopied] = useState(false)
+  const [editing, setEditing] = useState(false)
   const router = useRouter()
 
   // Optimistic toggles; roll back if the write fails.
@@ -72,6 +76,12 @@ export default function ReviewInteractions(props: Props) {
     }
   }
 
+  const saveEdit = async (updates: Partial<ReviewEdit>) => {
+    await updateReview(createClient(), { review_id: reviewId, user_id: userId, updates })
+    track("cup_edited", { score_changed: updates.score != null, note_changed: "note" in updates })
+    router.refresh()
+  }
+
   const remove = () => {
     if (!window.confirm("Delete this cup? This can't be undone.")) return
     startDeleting(async () => {
@@ -105,11 +115,18 @@ export default function ReviewInteractions(props: Props) {
 
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: isOwn ? "1fr 52px" : "1fr 1fr 52px", gap: 10, padding: "24px 24px 0" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 52px", gap: 10, padding: "24px 24px 0" }}>
         <button type="button" aria-pressed={cheered} onClick={toggleCheers} className={`btn ${cheered ? "btn-primary" : "btn-secondary"}`} style={{ padding: 0 }}>
           <CheersIcon /> cheers{cheers > 0 ? ` · ${cheers}` : ""}
         </button>
-        {!isOwn && (
+        {isOwn ? (
+          <button type="button" aria-expanded={editing} onClick={() => setEditing(e => !e)} className="btn btn-secondary" style={{ padding: 0 }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2 14 L3 10.5 L11.5 2 L14 4.5 L5.5 13 Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+            edit
+          </button>
+        ) : (
           <button type="button" aria-pressed={saved} onClick={toggleSaved} className={`btn ${saved ? "btn-primary" : "btn-secondary"}`} style={{ padding: 0 }}>
             <BookmarkIcon filled={saved} /> {saved ? "on your list" : "want to try"}
           </button>
@@ -121,6 +138,7 @@ export default function ReviewInteractions(props: Props) {
           </svg>
         </button>
       </div>
+      {editing && <EditReview review={props.editable} onSave={saveEdit} onClose={() => setEditing(false)} />}
       {error && <p role="alert" className="t-meta" style={{ padding: "10px 24px 0" }}>{error}</p>}
       {copied && <p role="status" className="t-meta" style={{ padding: "10px 24px 0" }}>Link copied.</p>}
 
