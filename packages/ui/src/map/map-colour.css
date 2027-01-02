@@ -1,9 +1,17 @@
-.map-colour-select {
-  flex: 1; min-width: 0; height: 48px; padding: 0 40px 0 16px; border: 1px solid var(--c-rule); border-radius: 14px;
-  appearance: none; -webkit-appearance: none; cursor: pointer; color: var(--c-ink);
-  /* 16px or more, or iPhones zoom the page in when it's tapped. */
-  font: inherit; font-size: 16px;
-  background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 21px center / 6px 6px no-repeat,
-    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 15px center / 6px 6px no-repeat, var(--c-paper);
+.map-colour summary {
+  display: flex; align-items: center; gap: 14px; padding: 8px 18px 8px 8px; border: 1px solid var(--c-rule); border-radius: 18px;
+  background: var(--c-paper); color: var(--c-ink); font-size: 16px; cursor: pointer; list-style: none;
 }
-.map-colour-select:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
+.map-colour summary::-webkit-details-marker { display: none; }
+.map-colour summary::after {
+  content: ""; width: 8px; height: 8px; margin: -4px 2px 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s;
+}
+.map-colour[open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.map-colour-now { flex: 0 0 64px; }
+.map-colour-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-items: start; padding-top: 16px; }
+.map-colour-grid button { padding: 0; border: 0; background: none; color: var(--c-ink); font: inherit; font-size: 14px; line-height: 1.25; text-align: center; cursor: pointer; }
+.map-colour-ring { display: block; margin-bottom: 5px; padding: 3px; border: 2px solid transparent; border-radius: 19px; }
+.map-colour-grid button[aria-pressed="true"] { font-weight: 600; }
+.map-colour-grid button[aria-pressed="true"] .map-colour-ring { border-color: var(--c-ink); }
+.map-colour :is(summary, button):focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .map-colour summary::after { transition: none; } }
