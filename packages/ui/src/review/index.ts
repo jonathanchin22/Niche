@@ -1,2 +1,5 @@
 export { default as EditReview } from "./EditReview"
 export { changedReview, type ReviewEdit } from "./edit"
+export { default as PhotoPicker } from "./PhotoPicker"
+export { default as PhotoSwiper } from "./PhotoSwiper"
+export { compressPhoto, type ReviewPhoto } from "./photos"

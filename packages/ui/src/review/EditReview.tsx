@@ -3,14 +3,18 @@
 import { useState } from "react"
 import ScorePicker from "../score/ScorePicker"
 import { changedReview, type ReviewEdit } from "./edit"
+import PhotoPicker from "./PhotoPicker"
+import { photosChanged, savedPhotos, type ReviewPhoto } from "./photos"
 
-/** Edits your own review in place: the drink, the score and the note. Uses the app's buttons, fields and colours. */
-export default function EditReview({ review, onSave, onClose }: {
+/** Edits your own review in place: the photos, the drink, the score and the note. Uses the app's buttons, fields and colours. */
+export default function EditReview({ review, photos: before, onSave, onClose }: {
   review: ReviewEdit
-  /** Saves the changed fields; throws if it couldn't. */
-  onSave: (changes: Partial<ReviewEdit>) => Promise<void>
+  photos: string[]
+  /** Saves the changed fields, and the photos if those changed; throws if it couldn't. */
+  onSave: (changes: Partial<ReviewEdit>, photos: ReviewPhoto[] | null) => Promise<void>
   onClose: () => void
 }) {
+  const [photos, setPhotos] = useState<ReviewPhoto[]>(() => savedPhotos(before))
   const [drink, setDrink] = useState(review.item_name)
   const [score, setScore] = useState(review.score)
   const [note, setNote] = useState(review.note ?? "")
@@ -19,12 +23,13 @@ export default function EditReview({ review, onSave, onClose }: {
 
   const save = async () => {
     const changes = changedReview(review, { item_name: drink, score, note })
-    if (!changes) { onClose(); return }
-    if ("error" in changes) { setError(changes.error); return }
+    const newPhotos = photosChanged(before, photos) ? photos : null
+    if (!changes && !newPhotos) { onClose(); return }
+    if (changes && "error" in changes) { setError(changes.error); return }
     setSaving(true)
     setError(null)
     try {
-      await onSave(changes)
+      await onSave(changes ?? {}, newPhotos)
       onClose()
     } catch {
       setError("Couldn't save your changes. Try again.")
@@ -35,6 +40,10 @@ export default function EditReview({ review, onSave, onClose }: {
   return (
     <form aria-label="Edit your review" onSubmit={e => { e.preventDefault(); void save() }}
       style={{ margin: "24px 24px 0", padding: 18, display: "flex", flexDirection: "column", gap: 22, background: "var(--c-paper)", border: "1px solid var(--c-rule)", borderRadius: 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <span className="t-label">photos</span>
+        <PhotoPicker id="edit-photos" photos={photos} onChange={setPhotos} disabled={saving} />
+      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <label htmlFor="edit-drink" className="t-label">what you had</label>
         <input id="edit-drink" className="line-input" value={drink} maxLength={120} onChange={e => setDrink(e.target.value)} style={{ height: 44, fontSize: 17 }} />

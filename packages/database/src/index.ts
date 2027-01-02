@@ -559,7 +559,8 @@ export async function updateReview(
   }
 ) {
   const { body, note, ...restUpdates } = updates
-  const normalizedNote = note ?? body
+  // A null note means "clear it", so only fall back when there is none at all.
+  const normalizedNote = note !== undefined ? note : body
 
   const { data, error } = await supabase
     .from("reviews")
@@ -1407,4 +1408,5 @@ export * from "./area-search"
 export * from "./closed"
 export * from "./place-saves"
 export * from "./profile"
+export * from "./review-photos"
 export * from "./inline-images"

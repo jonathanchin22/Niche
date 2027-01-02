@@ -112,8 +112,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e
           NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/stand-in-fonts.cjs
 
-      - name: Install Chromium
-        run: pnpm --filter @niche/e2e exec playwright install --with-deps chromium
+      - name: Install browsers (Chromium, and Safari's engine)
+        run: pnpm --filter @niche/e2e exec playwright install --with-deps chromium webkit
 
       - name: Run end-to-end tests
         run: pnpm --filter @niche/e2e test:e2e

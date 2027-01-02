@@ -16,10 +16,13 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices["iPhone 13"],
-    browserName: "chromium",
     trace: "retain-on-failure",
-    launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : undefined,
   },
+  projects: [
+    { name: "chromium", use: { browserName: "chromium", launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : undefined } },
+    // Most people are on iPhones: what touches the keyboard, files and canvas runs on Safari's engine too.
+    { name: "safari", use: { browserName: "webkit" }, testMatch: /drink-page\.spec\.ts/ },
+  ],
   webServer: [["brew", PORT], ["boba", BOBA_PORT]].map(([app, port]) => ({
     command: `pnpm --filter @niche/${app} exec next start -p ${port}`,
     url: `http://localhost:${port}/auth/login`,

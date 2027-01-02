@@ -5,11 +5,11 @@ import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
-import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, updateReview } from "@niche/database"
+import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, removeReviewPhotos, updateReview, uploadReviewPhotos } from "@niche/database"
 import { ConfirmSheet } from "@niche/ui/feel"
-import { EditReview, type ReviewEdit } from "@niche/ui/review"
+import { EditReview, compressPhoto, type ReviewEdit, type ReviewPhoto } from "@niche/ui/review"
 import { Avatar, BookmarkIcon, CheersIcon } from "@/components/ui/Primitives"
-import { timeAgo, type CupComment } from "@/lib/boba"
+import { APP_ID, timeAgo, type CupComment } from "@/lib/boba"
 
 interface Props {
   reviewId: string
@@ -17,6 +17,7 @@ interface Props {
   isOwn: boolean
   /** What its author can change. */
   editable: ReviewEdit
+  photos: string[]
   shareTitle: string
   initialCheers: number
   initialCheered: boolean
@@ -29,9 +30,11 @@ export default function ReviewInteractions(props: Props) {
   const [cheers, setCheers] = useState(props.initialCheers)
   const [cheered, setCheered] = useState(props.initialCheered)
   const [saved, setSaved] = useState(props.initialSaved)
-  const [comments, setComments] = useState<CupComment[]>(props.initialComments)
+  /** Newest first, right under the box you type in. */
+  const [comments, setComments] = useState<CupComment[]>(() => [...props.initialComments].reverse())
   const [draft, setDraft] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [sendError, setSendError] = useState(false)
   const [sending, startSending] = useTransition()
   const [deleting, setDeleting] = useState(false)
   // What you just switched on gives a little jump.
@@ -77,8 +80,16 @@ export default function ReviewInteractions(props: Props) {
     }
   }
 
-  const saveEdit = async (updates: Partial<ReviewEdit>) => {
-    await updateReview(createClient(), { review_id: reviewId, user_id: userId, updates })
+  const saveEdit = async (updates: Partial<ReviewEdit>, photos: ReviewPhoto[] | null) => {
+    const supabase = createClient()
+    let image_urls: string[] | undefined
+    if (photos) {
+      const added = photos.flatMap(p => (p.file ? [p.file] : []))
+      const urls = await uploadReviewPhotos(supabase, { app_id: APP_ID, user_id: userId, photos: await Promise.all(added.map(f => compressPhoto(f))) })
+      image_urls = photos.map(p => (p.file ? urls[added.indexOf(p.file)]! : p.url))
+    }
+    await updateReview(supabase, { review_id: reviewId, user_id: userId, updates: { ...updates, ...(image_urls ? { image_urls } : {}) } })
+    if (image_urls) await removeReviewPhotos(supabase, { user_id: userId, urls: props.photos.filter(url => !image_urls.includes(url)) }).catch(() => {})
     track("cup_edited", { score_changed: updates.score != null, note_changed: "note" in updates })
     router.refresh()
   }
@@ -96,8 +107,8 @@ export default function ReviewInteractions(props: Props) {
     if (!body) return
     const mine: CupComment = { id: "sending", body, created_at: new Date().toISOString(), user_id: userId, user: null }
     setDraft("")
-    setError(null)
-    setComments(list => [...list, mine])
+    setSendError(false)
+    setComments(list => [mine, ...list])
     startSending(async () => {
       const supabase = createClient()
       try {
@@ -106,11 +117,11 @@ export default function ReviewInteractions(props: Props) {
       } catch {
         setComments(list => list.filter(c => c !== mine))
         setDraft(body)
-        setError("Couldn’t post your comment. Try again.")
+        setSendError(true)
         return
       }
       const fresh = await getReviewComments(supabase, { review_id: reviewId }).catch(() => null)
-      if (fresh) setComments([...fresh].reverse() as CupComment[])
+      if (fresh) setComments(fresh as CupComment[])
     })
   }
 
@@ -139,16 +150,27 @@ export default function ReviewInteractions(props: Props) {
           </svg>
         </button>
       </div>
-      {editing && <EditReview review={props.editable} onSave={saveEdit} onClose={() => setEditing(false)} />}
+      {editing && <EditReview review={props.editable} photos={props.photos} onSave={saveEdit} onClose={() => setEditing(false)} />}
       {error && <p role="alert" className="t-meta" style={{ padding: "10px 24px 0" }}>{error}</p>}
       {copied && <p role="status" className="t-meta" style={{ padding: "10px 24px 0" }}>Link copied.</p>}
 
-      <section style={{ padding: "32px 24px 140px" }}>
+      <section style={{ padding: "32px 24px 56px" }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", paddingBottom: 12, borderBottom: "1px solid var(--c-rule)" }}>
           <h2 className="t-section">conversation</h2>
           <span className="t-label">{comments.length}</span>
         </div>
-        {comments.length === 0 && <p className="t-meta" style={{ padding: "16px 0" }}>Be the first to say something.</p>}
+        {/* In the page, not pinned to the bottom: a pinned bar fights the phone's keyboard. */}
+        <form onSubmit={e => { e.preventDefault(); send() }} style={{ display: "flex", gap: 8, alignItems: "center", padding: "16px 0 8px" }}>
+          <label htmlFor="comment" className="sr-only">Add a comment</label>
+          <input id="comment" className="field" value={draft} maxLength={500} autoComplete="off" enterKeyHint="send"
+            placeholder={comments.length === 0 ? "be the first to say something…" : "say something nice…"} onChange={e => setDraft(e.target.value)} />
+          <button type="submit" aria-label="Send" disabled={sending || !draft.trim()} className="icon-btn" style={{ background: "var(--c-ink)", flexShrink: 0, opacity: sending || !draft.trim() ? 0.4 : 1 }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 14 V2M3 7 L8 2 L13 7" stroke="var(--c-bg)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </form>
+        {sendError && <p role="alert" style={{ paddingBottom: 8, fontSize: 14 }}>Couldn’t post your comment. Try again.</p>}
         {comments.map(c => (
           <div key={c.id} className={c.id === "sending" ? "rise" : undefined} style={{ display: "flex", gap: 12, padding: "16px 0", borderBottom: "1px solid var(--c-rule)" }}>
             <Avatar user={c.user} />
@@ -169,22 +191,6 @@ export default function ReviewInteractions(props: Props) {
         )}
       </section>
 
-      <form
-        onSubmit={e => { e.preventDefault(); send() }}
-        style={{
-          position: "fixed", left: "50%", bottom: 0, transform: "translateX(-50%)", width: "100%", maxWidth: 430,
-          padding: "12px 16px max(30px, env(safe-area-inset-bottom))", background: "var(--c-bg)", borderTop: "1px solid var(--c-rule)",
-          display: "flex", gap: 8, alignItems: "center",
-        }}
-      >
-        <label htmlFor="comment" className="sr-only">Add a comment</label>
-        <input id="comment" className="field" value={draft} maxLength={500} placeholder="say something nice…" onChange={e => setDraft(e.target.value)} />
-        <button type="submit" aria-label="Send" disabled={sending || !draft.trim()} className="icon-btn" style={{ background: "var(--c-ink)", flexShrink: 0, opacity: sending || !draft.trim() ? 0.4 : 1 }}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M8 14 V2M3 7 L8 2 L13 7" stroke="var(--c-bg)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </form>
       {deleting && (
         <ConfirmSheet title="delete this sip?" body="It goes for good, with its photo, comments and cheers." yes="delete it" busy="deleting…" onYes={remove} onClose={() => setDeleting(false)} />
       )}
