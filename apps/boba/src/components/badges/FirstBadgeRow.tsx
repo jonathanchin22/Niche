@@ -20,7 +20,7 @@ export default function FirstBadgeRow({ count, nowrap = false, show = "all" }: {
               background: have ? "var(--c-ink)" : "transparent", color: have ? "var(--c-paper)" : "var(--c-mid)",
               border: have ? "1px solid var(--c-ink)" : "1px dashed var(--c-rule)",
             }}>
-            {b.name} <span aria-hidden="true" style={{ opacity: 0.7 }}>{b.at}</span>
+            {b.name} <span aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>{b.at}</span>
           </li>
         )
       })}

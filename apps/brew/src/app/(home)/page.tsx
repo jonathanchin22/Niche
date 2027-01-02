@@ -2,7 +2,7 @@ import { getServerSession } from "@niche/auth/server"
 import { getHomeMarks, type HomeMarks } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import HomeMap from "@/components/home/HomeMap"
-import { APP_ID } from "@/lib/boba"
+import { APP_ID } from "@/lib/brew"
 
 const NO_MARKS: HomeMarks = { words: {}, friendPlaceIds: [], savedPlaceIds: [] }
 
@@ -12,7 +12,7 @@ export default async function HomePage() {
   const marks = user ? await getHomeMarks(supabase, { app_id: APP_ID, user_id: user.id }).catch(() => NO_MARKS) : NO_MARKS
   return (
     <AppShell full>
-      <HomeMap signedIn={!!user} marks={marks} />
+      <HomeMap userId={user?.id ?? null} marks={marks} />
     </AppShell>
   )
 }

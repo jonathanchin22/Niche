@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { CSSProperties, ReactNode } from "react"
+import { Photo } from "@niche/ui/feel"
 import { formatScore, type Cup } from "@/lib/boba"
 
 // ─── MonoLabel ────────────────────────────────────────────────────────────────
@@ -25,7 +26,7 @@ export function Avatar({ user, size = 28 }: {
       fontFamily: "var(--font-display)", fontSize: size * 0.55, color: "var(--c-mid)",
     }}>
       {user?.avatar_url
-        ? <img src={user.avatar_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        ? <Photo src={user.avatar_url} alt="" sizes={`${size}px`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : initial}
     </span>
   )
@@ -128,7 +129,7 @@ export function CupTile({ review, height = "100%", chip = true, label }: {
   return (
     <Link
       href={`/review/${review.id}`}
-      aria-label={label ?? `${name}, ${formatScore(review.score)}`}
+      aria-label={label ?? (photo ? `${name}, ${formatScore(review.score)}` : undefined)}
       style={{
         position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
         height, overflow: "hidden", borderRadius: 18, padding: photo ? 0 : 8, textAlign: "center",
@@ -137,7 +138,7 @@ export function CupTile({ review, height = "100%", chip = true, label }: {
     >
       {photo ? (
         <>
-          <img src={photo} alt="" loading="lazy" className="photo" />
+          <Photo src={photo} alt="" sizes="130px" className="photo" />
           {chip && <span className="chip">{formatScore(review.score)}</span>}
         </>
       ) : (

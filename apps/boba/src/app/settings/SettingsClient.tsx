@@ -35,7 +35,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       await unblockUser(createClient(), { blocker_id: userId, blocked_id: person.id })
       setBlocked(list => list.filter(p => p.id !== person.id))
     } catch {
-      setError(`Couldn't unblock @${person.username} — try again.`)
+      setError(`Couldn't unblock @${person.username}. Try again.`)
     }
   })
 
@@ -58,7 +58,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       router.replace("/auth/login")
       router.refresh()
     } catch {
-      setError("Couldn't delete your account — try again, or email us and we'll do it.")
+      setError("Couldn't delete your account. Try again, or email us and we'll do it.")
     }
   })
 
@@ -91,7 +91,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       <SectionHeading aside={<span className="t-label">{blocked.length}</span>}>blocked</SectionHeading>
       <section style={{ padding: "0 24px" }}>
         {blocked.length === 0 ? (
-          <p className="t-meta">Nobody. Blocked people can’t see your cups or follow you, and you won’t see theirs.</p>
+          <p className="t-meta">Nobody. Blocked people can’t see your sips or follow you, and you won’t see theirs.</p>
         ) : blocked.map(p => (
           <div key={p.id} style={row}>
             <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
@@ -113,7 +113,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
       <SectionHeading>delete account</SectionHeading>
       <section style={{ padding: "0 24px", display: "flex", flexDirection: "column", gap: 12 }}>
         <p className="t-meta" style={{ lineHeight: 1.5 }}>
-          Permanently deletes your account on every niche app: your cups, photos, comments, cheers, lists and follows. This can’t be undone.
+          Permanently deletes your account on every niche app: your reviews, photos, comments, cheers, lists and follows. This can’t be undone.
         </p>
         {!confirming ? (
           <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setConfirming(true)}>

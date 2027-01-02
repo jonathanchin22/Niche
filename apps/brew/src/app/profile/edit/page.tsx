@@ -1,23 +1,20 @@
+import type { Metadata } from "next"
 import { getServerSession } from "@niche/auth/server"
-import { getProfile, getHighestRatedCoffee } from "@niche/database"
+import { getProfile } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
-import EditProfileClient from "./EditProfileClient"
+import EditMyProfile from "./EditMyProfile"
 
-const APP_ID = "brew" as const
+export const metadata: Metadata = { title: "edit profile" }
 
 export default async function EditProfilePage() {
   const { supabase, user } = await getServerSession()
   if (!user) return null
-
-  const [profile, highestRatedCoffee] = await Promise.all([
-    getProfile(supabase, user.id),
-    getHighestRatedCoffee(supabase, { user_id: user.id, app_id: APP_ID }),
-  ])
+  const profile = await getProfile(supabase, user.id)
   if (!profile) return null
-
   return (
-    <AppShell>
-      <EditProfileClient profile={profile} userId={user.id} highestRatedCoffee={highestRatedCoffee} />
+    <AppShell nav={false}>
+      <EditMyProfile userId={user.id} username={profile.username} photo={profile.avatar_url ?? null}
+        fields={{ display_name: profile.display_name ?? "", bio: profile.bio ?? "", location: profile.location ?? "" }} />
     </AppShell>
   )
 }

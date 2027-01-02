@@ -170,7 +170,7 @@ export default function MapChooser({ name, start, pinOnly = false, onChoose, onC
                   className="line-input" style={{ height: 40, fontSize: 15 }} />
               )}
               <button type="button" onClick={addHere} disabled={!origin || !draft.trim() || status === "busy"} className="btn btn-secondary" style={{ padding: 0 }}>
-                {status === "busy" ? "one sec…" : pinOnly ? `📍 pin ${name} here` : draft.trim() ? `＋ add “${draft.trim()}” here` : "＋ add a shop here"}
+                {status === "busy" ? "one sec…" : pinOnly ? `pin ${name} here` : draft.trim() ? `＋ add “${draft.trim()}” here` : "＋ add a shop here"}
               </button>
             </>
           )}

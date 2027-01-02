@@ -1,10 +1,11 @@
 "use client"
 
 import { track } from "@niche/analytics"
-import { useEffect, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { blockUser, reportContent, type ReportReason } from "@niche/database"
+import { Sheet } from "@niche/ui/feel"
 
 const REASONS: { key: ReportReason; label: string }[] = [
   { key: "spam", label: "spam or advertising" },
@@ -30,13 +31,6 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
   const [message, setMessage] = useState("")
   const [busy, start] = useTransition()
 
-  useEffect(() => {
-    if (!sheet) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(null) }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [sheet])
-
   const report = (reason: ReportReason) => start(async () => {
     try {
       await reportContent(createClient(), {
@@ -47,7 +41,7 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
       track("content_reported", { reason, target: reviewId ? "cup" : "person" })
       setMessage("Thanks for telling us. We’ll take a look.")
     } catch {
-      setMessage("Couldn’t send that report — try again.")
+      setMessage("Couldn’t send that report. Try again.")
     }
     setSheet("done")
   })
@@ -60,7 +54,7 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
       if (reviewId) router.replace("/")
       router.refresh()
     } catch {
-      setMessage(`Couldn’t block @${target.username} — try again.`)
+      setMessage(`Couldn’t block @${target.username}. Try again.`)
       setSheet("done")
     }
   })
@@ -81,16 +75,13 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
       )}
 
       {sheet && (
-        <div role="presentation" onClick={() => setSheet(null)} style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(28,20,16,0.35)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div role="dialog" aria-modal="true" aria-label="Options" onClick={e => e.stopPropagation()} style={{
-            width: "100%", maxWidth: 430, background: "var(--c-bg)", borderRadius: "18px 18px 0 0",
-            paddingBottom: "max(24px, env(safe-area-inset-bottom))", overflow: "hidden",
-          }}>
+        <Sheet label="Options" onClose={() => setSheet(null)}>
+          {close => <>
             {sheet === "menu" && (
               <>
                 <button type="button" style={option} onClick={() => setSheet("report")}>report @{target.username}</button>
                 <button type="button" style={option} onClick={() => setSheet("block")}>block @{target.username}</button>
-                <button type="button" style={{ ...option, borderBottom: "none", color: "var(--c-mid)" }} onClick={() => setSheet(null)}>cancel</button>
+                <button type="button" style={{ ...option, borderBottom: "none", color: "var(--c-mid)" }} onClick={close}>cancel</button>
               </>
             )}
             {sheet === "report" && (
@@ -99,7 +90,7 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
                 {REASONS.map(r => (
                   <button key={r.key} type="button" disabled={busy} style={option} onClick={() => report(r.key)}>{r.label}</button>
                 ))}
-                <button type="button" style={{ ...option, borderBottom: "none", color: "var(--c-mid)" }} onClick={() => setSheet(null)}>cancel</button>
+                <button type="button" style={{ ...option, borderBottom: "none", color: "var(--c-mid)" }} onClick={close}>cancel</button>
               </>
             )}
             {sheet === "block" && (
@@ -107,17 +98,17 @@ export default function SafetyMenu({ viewerId, target, reviewId, trigger = "icon
                 <p style={{ fontSize: 17, fontWeight: 500 }}>Block @{target.username}?</p>
                 <p className="t-meta" style={{ lineHeight: 1.5 }}>You won’t see each other’s cups or comments, and they won’t be able to follow you. They aren’t told. You can unblock in settings.</p>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={block}>{busy ? "blocking…" : "block"}</button>
-                <button type="button" className="btn btn-secondary" onClick={() => setSheet(null)}>cancel</button>
+                <button type="button" className="btn btn-secondary" onClick={close}>cancel</button>
               </div>
             )}
             {sheet === "done" && (
               <div style={{ padding: "22px 20px 4px", display: "flex", flexDirection: "column", gap: 12 }}>
                 <p role="status" style={{ fontSize: 16 }}>{message}</p>
-                <button type="button" className="btn btn-secondary" onClick={() => setSheet(null)}>done</button>
+                <button type="button" className="btn btn-secondary" onClick={close}>done</button>
               </div>
             )}
-          </div>
-        </div>
+          </>}
+        </Sheet>
       )}
     </>
   )

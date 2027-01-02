@@ -1,0 +1,55 @@
+/* How both apps feel under a thumb: shared by boba and brew, in each app's own colours. */
+* { -webkit-tap-highlight-color: transparent; }
+a, button, label, input, textarea, select { touch-action: manipulation; }
+
+/* Things you press give a little. */
+.btn, .pill, .icon-btn { transition: transform .14s ease-out, background .15s, color .15s, border-color .15s, opacity .15s; }
+.btn:active:not(:disabled), .pill:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: scale(.965); }
+main a[href]:not(.btn) { transition: opacity .15s; }
+main a[href]:not(.btn):active { opacity: .6; }
+.nav-item { transition: transform .14s ease-out, color .15s; }
+.nav-item:active { transform: scale(.9); }
+
+/* A page arrives softly. Opacity only: a transform here would unpin its fixed bars while it ran. */
+.page-in { animation: feel-in .2s ease-out; }
+/* Something you just did. */
+.pop { animation: feel-pop .36s cubic-bezier(.3, 1.7, .5, 1); }
+.rise { animation: feel-rise .28s cubic-bezier(.2, .9, .3, 1) backwards; }
+
+/* Photos fade in over their tint instead of snapping. */
+.fade-photo { transition: opacity .3s ease-out; }
+.fade-photo[data-waiting] { opacity: 0; }
+
+/* Tabs: one line that slides to the tab you picked. */
+.tabs { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--c-rule); }
+.tabs > button { height: 44px; background: none; border: 0; cursor: pointer; font-size: 14px; color: var(--c-mid); transition: color .15s; }
+.tabs > button[aria-selected="true"] { font-weight: 600; color: var(--c-ink); }
+.tabs > span { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--c-jade, var(--c-ink)); transition: transform .26s cubic-bezier(.3, 1, .4, 1); pointer-events: none; }
+
+/* Bottom sheets */
+.sheet-back { position: fixed; inset: 0; z-index: 300; display: flex; align-items: flex-end; justify-content: center; background: rgba(23, 20, 16, .38); animation: feel-in .18s ease-out; }
+.sheet { width: 100%; max-width: 430px; max-height: 92svh; overflow-y: auto; padding-bottom: max(24px, env(safe-area-inset-bottom)); background: var(--c-bg); border-radius: 24px 24px 0 0; animation: feel-sheet .3s cubic-bezier(.2, .9, .3, 1); outline: none; }
+.sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 10px auto 4px; border-radius: 2px; background: var(--c-rule); }
+.sheet-back[data-leaving] { opacity: 0; transition: opacity .18s ease-in; }
+.sheet-back[data-leaving] .sheet { transform: translateY(40%); transition: transform .18s ease-in; }
+
+/* Just logged */
+.logged { position: relative; display: flex; align-items: center; gap: 14px; margin: 16px 16px 0; padding: 14px 16px; overflow: hidden; background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 20px; animation: feel-rise .4s .1s cubic-bezier(.2, .9, .3, 1) backwards; }
+.logged i { flex: none; width: 13px; height: 13px; margin-right: -9px; border-radius: 50%; background: var(--c-ink); animation: feel-drop .5s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+/* brew drops beans, each with its crease. */
+.logged-beans i { width: 15px; height: 11px; margin-right: -8px; rotate: -32deg; background: linear-gradient(8deg, var(--c-ink) 44%, var(--c-paper) 45% 54%, var(--c-ink) 55%); }
+.logged i:nth-child(1) { animation-delay: .3s; }
+.logged i:nth-child(2) { animation-delay: .4s; }
+.logged i:nth-child(3) { animation-delay: .5s; margin-right: 0; }
+
+@keyframes feel-in { from { opacity: 0; } }
+@keyframes feel-pop { 0% { transform: scale(.6); } }
+@keyframes feel-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes feel-sheet { from { transform: translateY(100%); } }
+@keyframes feel-drop { from { opacity: 0; transform: translateY(-34px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .pop, .rise, .sheet, .sheet-back, .logged, .logged i { animation: none; }
+  .btn, .pill, .icon-btn, .nav-item, .tabs > span, .fade-photo { transition: none; }
+  .btn:active, .pill:active, .icon-btn:active, .nav-item:active { transform: none !important; }
+}

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { addReviewComment, cheerReview, deleteReview, getReviewComments, saveReview, uncheerReview, unsaveReview, updateReview } from "@niche/database"
+import { ConfirmSheet } from "@niche/ui/feel"
 import { EditReview, type ReviewEdit } from "@niche/ui/review"
 import SafetyMenu from "@/components/safety/SafetyMenu"
 import { Avatar, BookmarkIcon, CheersIcon } from "@/components/ui/Primitives"
@@ -34,7 +35,9 @@ export default function ReviewInteractions(props: Props) {
   const [draft, setDraft] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [sending, startSending] = useTransition()
-  const [deleting, startDeleting] = useTransition()
+  const [deleting, setDeleting] = useState(false)
+  // What you just switched on gives a little jump.
+  const [popped, setPopped] = useState<"cheers" | "saved" | null>(null)
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState(false)
   const router = useRouter()
@@ -42,27 +45,27 @@ export default function ReviewInteractions(props: Props) {
   // Optimistic toggles; roll back if the write fails.
   const toggleCheers = async () => {
     const next = !cheered
-    setCheered(next); setCheers(c => c + (next ? 1 : -1)); setError(null)
+    setCheered(next); setCheers(c => c + (next ? 1 : -1)); setError(null); setPopped(next ? "cheers" : null)
     try {
       const supabase = createClient()
       if (next) await cheerReview(supabase, { review_id: reviewId, user_id: userId })
       if (next) track("cheer_sent")
       else await uncheerReview(supabase, { review_id: reviewId, user_id: userId })
     } catch {
-      setCheered(!next); setCheers(c => c + (next ? -1 : 1)); setError("Couldn't save that — try again.")
+      setCheered(!next); setCheers(c => c + (next ? -1 : 1)); setError("Couldn’t save that. Try again.")
     }
   }
 
   const toggleSaved = async () => {
     const next = !saved
-    setSaved(next); setError(null)
+    setSaved(next); setError(null); setPopped(next ? "saved" : null)
     try {
       const supabase = createClient()
       if (next) await saveReview(supabase, { review_id: reviewId, user_id: userId })
       if (next) track("cup_saved")
       else await unsaveReview(supabase, { review_id: reviewId, user_id: userId })
     } catch {
-      setSaved(!next); setError("Couldn't save that — try again.")
+      setSaved(!next); setError("Couldn’t save that. Try again.")
     }
   }
 
@@ -82,34 +85,34 @@ export default function ReviewInteractions(props: Props) {
     router.refresh()
   }
 
-  const remove = () => {
-    if (!window.confirm("Delete this cup? This can't be undone.")) return
-    startDeleting(async () => {
-      try {
-        await deleteReview(createClient(), { review_id: reviewId, user_id: userId })
-        track("cup_deleted")
-        router.replace("/profile")
-        router.refresh()
-      } catch {
-        setError("Couldn't delete it — try again.")
-      }
-    })
+  const remove = async () => {
+    await deleteReview(createClient(), { review_id: reviewId, user_id: userId })
+    track("cup_deleted")
+    router.replace("/profile")
+    router.refresh()
   }
 
+  // Shows at once; if it can't be posted, the words go back in the box.
   const send = () => {
     const body = draft.trim()
     if (!body) return
+    const mine: CupComment = { id: "sending", body, created_at: new Date().toISOString(), user_id: userId, user: null }
+    setDraft("")
+    setError(null)
+    setComments(list => [...list, mine])
     startSending(async () => {
+      const supabase = createClient()
       try {
-        const supabase = createClient()
         await addReviewComment(supabase, { review_id: reviewId, user_id: userId, body })
         track("comment_sent")
-        const fresh = await getReviewComments(supabase, { review_id: reviewId })
-        setComments([...fresh].reverse() as CupComment[])
-        setDraft("")
       } catch {
-        setError("Couldn't post your comment — try again.")
+        setComments(list => list.filter(c => c !== mine))
+        setDraft(body)
+        setError("Couldn’t post your comment. Try again.")
+        return
       }
+      const fresh = await getReviewComments(supabase, { review_id: reviewId }).catch(() => null)
+      if (fresh) setComments([...fresh].reverse() as CupComment[])
     })
   }
 
@@ -117,7 +120,7 @@ export default function ReviewInteractions(props: Props) {
     <>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 52px", gap: 10, padding: "24px 24px 0" }}>
         <button type="button" aria-pressed={cheered} onClick={toggleCheers} className={`btn ${cheered ? "btn-primary" : "btn-secondary"}`} style={{ padding: 0 }}>
-          <CheersIcon /> cheers{cheers > 0 ? ` · ${cheers}` : ""}
+          <span className={popped === "cheers" ? "pop" : undefined} style={{ display: "inline-flex" }}><CheersIcon /></span> cheers{cheers > 0 ? ` · ${cheers}` : ""}
         </button>
         {isOwn ? (
           <button type="button" aria-expanded={editing} onClick={() => setEditing(e => !e)} className="btn btn-secondary" style={{ padding: 0 }}>
@@ -127,8 +130,8 @@ export default function ReviewInteractions(props: Props) {
             edit
           </button>
         ) : (
-          <button type="button" aria-pressed={saved} onClick={toggleSaved} className={`btn ${saved ? "btn-primary" : "btn-secondary"}`} style={{ padding: 0 }}>
-            <BookmarkIcon filled={saved} /> {saved ? "on your list" : "want to try"}
+          <button type="button" aria-pressed={saved} onClick={toggleSaved} className={`btn ${saved ? "btn-on" : "btn-secondary"}`} style={{ padding: 0 }}>
+            <span className={popped === "saved" ? "pop" : undefined} style={{ display: "inline-flex" }}><BookmarkIcon filled={saved} /></span> {saved ? "on your list" : "want to try"}
           </button>
         )}
         <button type="button" aria-label="Share" onClick={share} className="btn btn-secondary" style={{ padding: 0 }}>
@@ -149,11 +152,11 @@ export default function ReviewInteractions(props: Props) {
         </div>
         {comments.length === 0 && <p className="t-meta" style={{ padding: "16px 0" }}>Be the first to say something.</p>}
         {comments.map(c => (
-          <div key={c.id} style={{ display: "flex", gap: 12, padding: "16px 0", borderBottom: "1px solid var(--c-rule)" }}>
+          <div key={c.id} className={c.id === "sending" ? "rise" : undefined} style={{ display: "flex", gap: 12, padding: "16px 0", borderBottom: "1px solid var(--c-rule)" }}>
             <Avatar user={c.user} />
             <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
               <span style={{ fontSize: 13, fontWeight: 500 }}>
-                {c.user?.username ? <Link href={`/profile/${c.user.username}`}>{c.user.username}</Link> : "someone"}
+                {c.user?.username ? <Link href={`/profile/${c.user.username}`}>{c.user.username}</Link> : c.id === "sending" ? "you" : "someone"}
                 <span style={{ fontWeight: 400, color: "var(--c-mid)" }}> · {timeAgo(c.created_at)}</span>
               </span>
               <span style={{ fontSize: 15, lineHeight: 1.45, overflowWrap: "anywhere" }}>{c.body}</span>
@@ -166,9 +169,9 @@ export default function ReviewInteractions(props: Props) {
           </div>
         )}
         {isOwn && (
-          <button type="button" onClick={remove} disabled={deleting} className="t-label"
+          <button type="button" onClick={() => setDeleting(true)} className="t-label"
             style={{ display: "block", margin: "28px auto 0", minHeight: 44, padding: "0 12px", background: "none", border: "none", cursor: "pointer" }}>
-            {deleting ? "deleting…" : "delete this cup"}
+            delete this cup
           </button>
         )}
       </section>
@@ -189,6 +192,9 @@ export default function ReviewInteractions(props: Props) {
           </svg>
         </button>
       </form>
+      {deleting && (
+        <ConfirmSheet title="delete this cup?" body="It goes for good, with its photo, comments and cheers." yes="delete it" busy="deleting…" onYes={remove} onClose={() => setDeleting(false)} />
+      )}
     </>
   )
 }

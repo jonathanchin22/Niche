@@ -70,7 +70,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
 
   const suggestions = useMemo(() => {
     if (picked) return []
-    if (!q) return nearby.slice(0, 5)
+    if (!q) return nearby.slice(0, 3)
     const needle = q.toLowerCase()
     const local = nearby.filter(p => p.name.toLowerCase().includes(needle)).slice(0, 4)
     const ids = new Set(local.map(p => p.google_place_id))
@@ -148,8 +148,8 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           {!q && <p className="t-label" style={{ marginBottom: 4 }}>near you</p>}
           <ul id={`${id}-options`} role="listbox" style={{ listStyle: "none" }}>
             {suggestions.map(p => (
-              <li key={p.google_place_id} role="option" aria-selected={false}>
-                <button type="button" onClick={() => onPick(p)} style={{
+              <li key={p.google_place_id} role="presentation">
+                <button type="button" role="option" aria-selected={false} onClick={() => onPick(p)} style={{
                   width: "100%", minHeight: 52, padding: "8px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
                   textAlign: "left", background: "none", border: "none", borderBottom: "1px solid var(--c-rule)", cursor: "pointer",
                 }}>
@@ -176,7 +176,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           <button type="button" onClick={() => addNew(true)} className="btn btn-secondary" style={{ justifyContent: "flex-start", padding: "0 14px", minHeight: 48 }}>
             ＋ add “{q}”{here ? " · I’m here now" : ""}
           </button>
-          {mapLink("🗺 I’m not there — choose it on the map")}
+          {mapLink("I’m not there — choose it on the map")}
           {here && (
             <button type="button" onClick={() => addNew(false)} style={{ alignSelf: "flex-start", minHeight: 32, padding: 0, background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "var(--c-mid)", textDecoration: "underline", textUnderlineOffset: 3 }}>
               add it without a location
@@ -184,7 +184,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           )}
         </div>
       )}
-      {!picked && !offerNew && mapLink("🗺 not here? choose on map")}
+      {!picked && !offerNew && mapLink("not here? choose on map")}
       {choosing && <MapChooser name={q} start={here} onChoose={chosen} onClose={() => setChoosing(false)} />}
     </>
   )

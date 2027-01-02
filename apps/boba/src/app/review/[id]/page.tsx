@@ -2,14 +2,16 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
 import { firstProgress, getFirstLog, getFirstReviewCount, getRankPosition, getReviewDetail } from "@niche/database"
+import { Photo } from "@niche/ui/feel"
 import AppShell from "@/components/ui/AppShell"
 import { DrinkDoodle } from "@/components/ui/Doodles"
 import { Avatar, Score } from "@/components/ui/Primitives"
 import { APP_ID, placeLabel, tasteChips, timeAgo, type Cup, type CupComment } from "@/lib/boba"
 import BackButton from "@/components/ui/BackButton"
+import Logged from "./Logged"
 import ReviewInteractions from "./ReviewInteractions"
 
-export default async function ReviewPage({ params }: { params: { id: string } }) {
+export default async function ReviewPage({ params, searchParams }: { params: { id: string }; searchParams: { logged?: string } }) {
   const { supabase, user } = await getServerSession()
   if (!user) return null
 
@@ -33,7 +35,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
     <AppShell nav={false}>
       <div style={{ position: "relative" }}>
         {photo
-          ? <img src={photo} alt={name} style={{ width: "100%", height: 500, objectFit: "cover", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }} />
+          ? <Photo src={photo} alt={name} eager sizes="(max-width: 430px) 100vw, 430px" style={{ width: "100%", height: 500, objectFit: "cover", background: "var(--c-tint)", borderRadius: "0 0 28px 28px" }} />
           : (
             <div style={{ height: 360, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--c-paper)", borderBottom: "1px solid var(--c-rule)", borderRadius: "0 0 28px 28px" }}>
               <DrinkDoodle category={r.category} itemName={r.item_name} size={200} />
@@ -42,14 +44,16 @@ export default async function ReviewPage({ params }: { params: { id: string } })
         <div style={{ position: "absolute", top: 52, left: 16 }}><BackButton /></div>
       </div>
 
+      {isOwn && searchParams.logged && <Logged position={rank?.position ?? null} total={rank?.total ?? 1} />}
+
       <section style={{ display: "flex", flexDirection: "column", gap: 16, padding: "24px 24px 0" }}>
         <Link href={r.user?.username ? `/profile/${r.user.username}` : "#"} style={{ display: "flex", alignItems: "center", gap: 10, alignSelf: "flex-start" }}>
           <Avatar user={r.user} />
           <span style={{ fontSize: 14, fontWeight: 500 }}>{r.user?.username}</span>
           <span className="t-label">· {timeAgo(r.created_at)}</span>
         </Link>
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-          <h1 className="t-display" style={{ fontSize: 50 }}>{name}</h1>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 22 }}>
+          <h1 className="t-display" style={{ fontSize: name.length > 20 ? 40 : 50, overflowWrap: "anywhere" }}>{name}</h1>
           <Score value={r.score} size={44} />
         </div>
         {r.place && (
