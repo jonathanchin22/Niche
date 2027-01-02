@@ -1,14 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test"
-import { signInAs } from "./helpers"
+import { expect, test, type Page } from "@playwright/test"
+import { allowLocation, signInAs } from "./helpers"
 
-// Around Sightglass; the fake server serves e2e/scripts/overpass-fixture.json for this area.
-const HERE = { latitude: 37.7766, longitude: -122.4086, accuracy: 20 }
 const shot = (name: string) => `screens/${name}.png`
 
-async function allowLocation(context: BrowserContext) {
-  await context.grantPermissions(["geolocation"])
-  await context.setGeolocation(HERE)
-}
 const hello = (page: Page) => page.getByText(/cafés? near you$/)
 
 test("home opens on the map, pulls back from you, and a café is two taps away", async ({ page, context }) => {
