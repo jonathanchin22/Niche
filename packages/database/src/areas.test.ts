@@ -38,7 +38,7 @@ const spot = (city: string, state: string, lat: number, lng: number) => ({ city,
 
 test("cities come from our own places: middle of them, biggest first, strays ignored", () => {
   const rows = [
-    ...Array.from({ length: 20 }, (_, i) => spot("Irvine", i % 4 ? "CA" : "", 33.68 + i / 1000, -117.8 - i / 1000)),
+    ...Array.from({ length: 20 }, (_, i) => spot("Irvine", ["CA", "CA", "California", ""][i % 4]!, 33.68 + i / 1000, -117.8 - i / 1000)),
     spot("irvine", "ca", 12, 12), spot("Irvine", "KY", 37.7, -83.97), spot("", "CA", 1, 1), spot("Irvine", "CA", 0, 0),
   ]
   const [first, second, ...rest] = citiesFrom(rows, ["spot", "spots"])
@@ -49,9 +49,14 @@ test("cities come from our own places: middle of them, biggest first, strays ign
 })
 
 test("recognises a city typed in full, with or without its state, and nothing less", () => {
-  const cities = citiesFrom([spot("Irvine", "CA", 33.6, -117.8), spot("Irvine", "CA", 33.6, -117.8), spot("Irvine", "KY", 37, -84)], ["spot", "spots"])
+  const three = (state: string, lat: number, lng: number) => Array.from({ length: 3 }, () => spot("Irvine", state, lat, lng))
+  const cities = citiesFrom([...three("CA", 33.6, -117.8), spot("Irvine", "CA", 33.6, -117.8), ...three("KY", 37, -84)], ["spot", "spots"])
   assert.equal(typedCity(cities, "irvine")?.lat, 33.6)
   assert.equal(typedCity(cities, "Irvine, KY")?.lat, 37)
   assert.equal(typedCity(cities, "irvi"), null)
   assert.equal(typedCity(cities, "irvine, tx"), null)
+})
+
+test("one stray shop doesn't decide where a city is", () => {
+  assert.equal(typedCity(citiesFrom([spot("Paris", "TX", 33.6, -95.5)], ["spot", "spots"]), "paris"), null)
 })

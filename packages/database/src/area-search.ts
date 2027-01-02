@@ -1,5 +1,5 @@
 import type { AppId } from "@niche/shared-types"
-import { citiesFrom, splitQuery, toAreas, type Area } from "./areas"
+import { citiesFrom, splitQuery, toAreas, type Area, type KnownCity } from "./areas"
 import type { LatLng } from "./nearby"
 import { nominatim } from "./nominatim"
 
@@ -20,7 +20,7 @@ export async function findAreas(query: string, near: LatLng | null, { signal }: 
 }
 
 /** Cities we have places in that start with what they typed. Ours, so it's fine to ask as they type. */
-export async function findKnownCities(supabase: SupabaseClient, { app_id, query, noun }: { app_id: AppId; query: string; noun: [string, string] }): Promise<Area[]> {
+export async function findKnownCities(supabase: SupabaseClient, { app_id, query, noun }: { app_id: AppId; query: string; noun: [string, string] }): Promise<KnownCity[]> {
   const { city } = splitQuery(query)
   if (city.length < 2) return []
   const { data, error } = await supabase.from("places").select("city, state, lat, lng")

@@ -56,45 +56,49 @@ export function obviousArea(areas: readonly Area[], near: LatLng | null): Area |
 
 export interface PlaceSpot { city: string | null; state: string | null; lat: number | string; lng: number | string }
 
+/** A city we have places in. */
+export interface KnownCity extends Area { places: number }
+
+const middle = (sorted: readonly number[], share = 0.5) => sorted[Math.round((sorted.length - 1) * share)]!
+const ascending = (ns: number[]) => ns.sort((a, b) => a - b)
+/** Same-named places within this many degrees are one city, whether their state says "CA", "California" or nothing. */
+const SAME_CITY_DEG = 0.7
+
 /** Cities made from the places we have in them: where most of them are, most places first. */
-export function citiesFrom(rows: readonly PlaceSpot[], noun: [one: string, many: string]): Area[] {
-  const cities = new Map<string, { name: string; state: string; lats: number[]; lngs: number[] }>()
-  // A few places have no state; count them with the state most of that city's places are in.
-  const tally = new Map<string, Map<string, number>>()
-  for (const r of rows) {
-    const city = r.city?.trim().toLowerCase()
-    const state = r.state?.trim().toUpperCase()
-    if (!city || !state) continue
-    const seen = tally.get(city) ?? new Map<string, number>()
-    tally.set(city, seen.set(state, (seen.get(state) ?? 0) + 1))
-  }
-  const usual = (city: string) => [...(tally.get(city.toLowerCase()) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""
+export function citiesFrom(rows: readonly PlaceSpot[], noun: [one: string, many: string]): KnownCity[] {
+  interface Group { name: string; state: string; lats: number[]; lngs: number[] }
+  const byState = new Map<string, Group>()
   for (const r of rows) {
     const name = r.city?.trim()
+    const state = r.state?.trim() ?? ""
     const lat = Number(r.lat)
     const lng = Number(r.lng)
     if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue
-    const state = r.state?.trim().toUpperCase() || usual(name)
     const key = `${name}|${state}`.toLowerCase()
-    const c = cities.get(key) ?? { name, state, lats: [], lngs: [] }
-    c.lats.push(lat)
-    c.lngs.push(lng)
-    cities.set(key, c)
+    const g = byState.get(key) ?? { name, state, lats: [], lngs: [] }
+    g.lats.push(lat)
+    g.lngs.push(lng)
+    byState.set(key, g)
   }
-  const at = (sorted: number[], share: number) => sorted[Math.round((sorted.length - 1) * share)]!
-  return [...cities.entries()]
-    .sort(([a, x], [b, y]) => y.lats.length - x.lats.length || (a < b ? -1 : 1))
-    .map(([key, c]) => {
-      const lats = c.lats.sort((a, b) => a - b)
-      const lngs = c.lngs.sort((a, b) => a - b)
-      return {
-        key: `known:${key}`, name: c.name,
-        detail: [c.state, `${lats.length} ${lats.length === 1 ? noun[0] : noun[1]}`].filter(Boolean).join(" · "),
-        // The middle one, so a mislabelled place far away doesn't pull the map off.
-        lat: at(lats, 0.5), lng: at(lngs, 0.5),
-        bounds: { south: at(lats, 0.1), north: at(lats, 0.9), west: at(lngs, 0.1), east: at(lngs, 0.9) },
-      }
-    })
+  const size = (g: Group) => g.lats.length
+  const cities: Group[] = []
+  for (const g of [...byState.values()].sort((a, b) => size(b) - size(a))) {
+    ascending(g.lats)
+    ascending(g.lngs)
+    const same = cities.find(c => c.name.toLowerCase() === g.name.toLowerCase()
+      && Math.abs(middle(c.lats) - middle(g.lats)) < SAME_CITY_DEG && Math.abs(middle(c.lngs) - middle(g.lngs)) < SAME_CITY_DEG)
+    if (!same) { cities.push(g); continue }
+    same.state ||= g.state
+    same.lats = ascending([...same.lats, ...g.lats])
+    same.lngs = ascending([...same.lngs, ...g.lngs])
+  }
+  return cities.sort((a, b) => size(b) - size(a)).map(({ name, state, lats, lngs }) => ({
+    key: `known:${name}|${state}`.toLowerCase(), name, places: lats.length,
+    detail: [state, `${lats.length} ${lats.length === 1 ? noun[0] : noun[1]}`].filter(Boolean).join(" · "),
+    // The middle one, so a mislabelled place far away doesn't pull the map off.
+    lat: middle(lats), lng: middle(lngs),
+    bounds: { south: middle(lats, 0.1), north: middle(lats, 0.9), west: middle(lngs, 0.1), east: middle(lngs, 0.9) },
+  }))
 }
 
 /** "irvine, ca" → the city part, and what follows it. */
@@ -103,8 +107,11 @@ export const splitQuery = (query: string) => {
   return { city: city.trim(), rest: rest.join(" ").trim() }
 }
 
+/** One or two places could just be mislabelled: not enough to say where a city is. */
+const ENOUGH_PLACES = 3
+
 /** The known city they typed in full, e.g. "irvine" or "irvine, ca". */
-export function typedCity(cities: readonly Area[], query: string): Area | null {
+export function typedCity(cities: readonly KnownCity[], query: string): KnownCity | null {
   const { city, rest } = splitQuery(query)
-  return cities.find(c => c.name.toLowerCase() === city && c.detail.toLowerCase().startsWith(rest)) ?? null
+  return cities.find(c => c.places >= ENOUGH_PLACES && c.name.toLowerCase() === city && c.detail.toLowerCase().startsWith(rest)) ?? null
 }
