@@ -70,7 +70,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
 
   const suggestions = useMemo(() => {
     if (picked) return []
-    if (!q) return nearby.slice(0, 5)
+    if (!q) return nearby.slice(0, 3)
     const needle = q.toLowerCase()
     const local = nearby.filter(p => p.name.toLowerCase().includes(needle)).slice(0, 4)
     const ids = new Set(local.map(p => p.google_place_id))
@@ -148,8 +148,8 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
           {!q && <p className="t-label" style={{ marginBottom: 4 }}>near you</p>}
           <ul id={`${id}-options`} role="listbox" style={{ listStyle: "none" }}>
             {suggestions.map(p => (
-              <li key={p.google_place_id} role="option" aria-selected={false}>
-                <button type="button" onClick={() => onPick(p)} style={{
+              <li key={p.google_place_id} role="presentation">
+                <button type="button" role="option" aria-selected={false} onClick={() => onPick(p)} style={{
                   width: "100%", minHeight: 52, padding: "8px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
                   textAlign: "left", background: "none", border: "none", borderBottom: "1px solid var(--c-rule)", cursor: "pointer",
                 }}>

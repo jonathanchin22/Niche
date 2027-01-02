@@ -34,7 +34,7 @@ export default function ConfirmSheet({ title, body, yes, busy, onYes, onClose }:
           <p className="t-title" style={{ fontSize: 26 }}>{title}</p>
           <p className="t-meta" style={{ fontSize: 14, lineHeight: 1.5, marginBottom: 6 }}>{body}</p>
           {failed && <p role="alert" style={{ fontSize: 14, fontWeight: 600 }}>That didn’t work. Try again.</p>}
-          <button type="button" className="btn btn-primary" disabled={working} onClick={() => void go()}>{working ? busy : yes}</button>
+          <button type="button" className="btn btn-primary" style={{ background: "var(--c-ink)", borderColor: "var(--c-ink)" }} disabled={working} onClick={() => void go()}>{working ? busy : yes}</button>
           <button type="button" className="btn btn-secondary" disabled={working} onClick={close}>keep it</button>
         </div>
       )}

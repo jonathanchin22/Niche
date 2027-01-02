@@ -169,7 +169,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         <Link href="/" aria-label="Cancel" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2 L12 12M12 2 L2 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
         </Link>
-        <span className="t-label" style={{ textAlign: "center", letterSpacing: "0.16em" }}>a new cup</span>
+        <h1 className="t-label" style={{ textAlign: "center", letterSpacing: "0.16em" }}>a new cup</h1>
       </header>
 
       {draft.restored && (

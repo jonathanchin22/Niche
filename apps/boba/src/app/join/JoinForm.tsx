@@ -37,9 +37,9 @@ export default function JoinForm({ next }: { next: string }) {
   const fromApp = user?.app_memberships?.map(m => m.app_id).find(a => a !== "boba")
 
   return (
-    <div style={{ minHeight: "100svh", maxWidth: 430, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "40px 24px", textAlign: "center" }}>
+    <main className="page-in" style={{ minHeight: "100svh", maxWidth: 430, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "40px 24px", textAlign: "center" }}>
       <BobaCup size={130} animated={!user} />
-      <Wordmark size={64} />
+      <h1 style={{ fontWeight: 400 }}><Wordmark size={64} /></h1>
       <p className="t-hand" style={{ fontSize: 22, color: "var(--c-mid)" }}>bubble tea, ranked by fans</p>
 
       {user && (
@@ -58,6 +58,6 @@ export default function JoinForm({ next }: { next: string }) {
           {error && <p role="alert" className="t-meta">{error}</p>}
         </div>
       )}
-    </div>
+    </main>
   )
 }

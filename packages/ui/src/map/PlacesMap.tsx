@@ -134,6 +134,8 @@ function pinElement(pin: MapPin, theme: MapTheme) {
   // transform); don't override its position, or pins drift off their spot as
   // you pan and zoom. The pin sets the element's size; the name hangs below it.
   const wrap = document.createElement("div")
+  wrap.setAttribute("role", "group")
+  wrap.setAttribute("aria-label", pin.name)
   Object.assign(wrap.style, { display: "flex", justifyContent: "center" })
   const button = document.createElement("button")
   button.type = "button"
@@ -349,6 +351,8 @@ export default function PlacesMap({
         map.fitBounds(box, { padding: 60, maxZoom: Math.max(map.getZoom() + 2, CLUSTER_MAX_ZOOM), duration: 400 })
       })
       const wrap = document.createElement("div")
+      wrap.setAttribute("role", "group")
+      wrap.setAttribute("aria-label", members.map(p => p.name).join(", "))
       Object.assign(wrap.style, { display: "flex", justifyContent: "center" })
       wrap.append(button)
       const marker = new lib.Marker({ element: wrap, anchor: "center" }).setLngLat([at.lng, at.lat]).addTo(map)
