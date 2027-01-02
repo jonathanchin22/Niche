@@ -21,6 +21,7 @@ export type AnalyticsEvent =
   | "cafe_map_picked"
   | "cup_deleted"
   | "cup_edited"
+  | "profile_saved"
   | "cheer_sent"
   | "cup_saved"
   | "comment_sent"
