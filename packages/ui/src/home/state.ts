@@ -48,3 +48,26 @@ export function firstOpen(key: string): boolean {
     return true
   }
 }
+
+/** Today where they are, for the things that change once a day. */
+export const today = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-")
+
+/** The place picked for them today, and whether they've opened it. */
+export interface TodaysPick { day: string; id: string; seen: boolean }
+
+export function readPick(key: string, day: string): TodaysPick | null {
+  try {
+    const pick = JSON.parse(localStorage.getItem(key) ?? "null") as TodaysPick | null
+    return pick?.day === day ? pick : null
+  } catch {
+    return null
+  }
+}
+
+export function writePick(key: string, pick: TodaysPick) {
+  try {
+    localStorage.setItem(key, JSON.stringify(pick))
+  } catch {
+    // Private mode or storage full: it may call again after they've seen it.
+  }
+}
