@@ -1,8 +1,8 @@
 import { mapShades, type MapTheme } from "@niche/ui/map"
 
-/** One jade tone throughout: areas differ by shade, never by colour, so the dark pins stand out. */
+/** One fresh mint throughout: areas differ by shade, never by colour, so the dark pins stand out. */
 export const MAP_THEME: MapTheme = {
-  ...mapShades(136, 20),
+  ...mapShades(158, 43),
   name: "#17241d",
   pin: "#17241d",
   pinText: "#fcfbf7",

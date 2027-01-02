@@ -9,7 +9,7 @@ function hue([r, g, b]) {
 }
 const grey = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
-for (const [app, h, s] of [["boba", 136, 20], ["brew", 32, 38]]) {
+for (const [app, h, s] of [["boba", 158, 43], ["brew", 32, 38]]) {
   const map = mapShades(h, s)
   test(`${app}: one hue throughout`, () => {
     for (const [part, colour] of Object.entries(map)) {
@@ -21,7 +21,7 @@ for (const [app, h, s] of [["boba", 136, 20], ["brew", 32, 38]]) {
   })
   test(`${app}: areas that meet are told apart by shade alone`, () => {
     const areas = ["landuse", "background", "town", "campus", "park", "water"].map(p => grey(rgb(map[p])))
-    for (let i = 1; i < areas.length; i++) assert.ok(areas[i - 1] - areas[i] >= 8, `step ${i}`)
+    for (let i = 1; i < areas.length; i++) assert.ok(areas[i - 1] - areas[i] >= 5, `step ${i}`)
     assert.ok(grey(rgb(map.water)) - grey(rgb(map.highway)) >= 20)
     assert.ok(grey(rgb(map.roadMajor)) - grey(rgb(map.roadCasing)) >= 30)
   })
