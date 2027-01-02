@@ -13,7 +13,7 @@ pois=[]
 for c,rs in cells.items():
     la=[r[5] for r in rs];ln=[r[6] for r in rs];b=.004
     q=con.execute(f"""select id,names.primary,operating_status,confidence,bbox.ymin,bbox.xmin,addresses[1].freeform,taxonomy.primary,
-      list_max(list_transform(sources,x->x.update_time)),list_distinct(list_transform(sources,x->x.dataset))
+      list_max([x.update_time for x in sources]),list_distinct([x.dataset for x in sources])
       from read_parquet('s3://overturemaps-us-west-2/release/{rel}/theme=places/type=place/*',hive_partitioning=1)
       where bbox.xmin between ? and ? and bbox.ymin between ? and ? and names.primary is not null""",[min(ln)-b,max(ln)+b,min(la)-b,max(la)+b]).fetchall()
     print('CELL',c,len(rs),len(q),flush=True);pois+=q
@@ -57,7 +57,7 @@ for r in rows:
     near.sort(key=lambda x:(-x[1],x[2]))
     own=by.get(ext[4:]) if ext.startswith('ovm_') else None
     o=osm.get(ext,'unchecked') if ext.startswith('osm_') else None
-    def f(p): return [p[1],p[2],round(p[3] or 0,2),str(p[8])[:10],p[7]]
+    def f(p): return [p[1],p[2],round(p[3] or 0,2),str(p[8])[:10],p[7],p[9]]
     out.append(dict(id=pid,app=app,name=name,addr=addr,city=city,ext=ext,own=f(own) if own else None,
       near=[f(p)+[s,d] for p,s,d in near[:4]],
       osm=None if ext[0:3]!='osm' else ('gone' if o is None else o if o=='unchecked' else {'ts':o.get('timestamp','')[:10],'name':o.get('tags',{}).get('name'),'life':{k:v for k,v in o.get('tags',{}).items() if re.match('disused|abandoned|was|closed|vacant|end_date|demolished|check_date|opening_hours$|shop|amenity',k)}})))
