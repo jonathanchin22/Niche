@@ -25,6 +25,7 @@
 .mh-page h1 { font-size: 40px; margin: 4px 0 14px; }
 .mh-page ul { list-style: none; }
 .mh-li { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 12px 0; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--c-rule); }
+.mh-pin { flex: none; color: var(--mh-go); }
 .mh-li .t-score { margin-left: auto; font-size: 30px; }
 .mh-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mh-what b { font-size: 16px; font-weight: 600; line-height: 1.25; }

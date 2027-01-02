@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { introReach, zoomToFit } from "../map/intro"
+import { areaZoom, introReach, zoomToFit } from "../map/intro"
 import PlacesMap, { type Bounds, type MapCamera, type MapPin } from "../map/PlacesMap"
 import type { MapTheme } from "../map/theme"
 import "./home.css"
@@ -21,6 +21,9 @@ export interface HomePlace {
   review_count: number
   distance_m: number
 }
+
+/** Somewhere to look: a city, neighbourhood, street or postcode. */
+export interface HomeArea extends LatLng { key: string; name: string; detail: string; bounds: Bounds }
 
 /** What someone said about a place. */
 export interface Words { text: string; by: string | null }
@@ -59,6 +62,8 @@ export interface MapHomeProps<P extends HomePlace, F> {
   /** Shops by name, anywhere: ones we have, and ones only the map knows. */
   find: (query: string, from: LatLng | null, signal: AbortSignal) => Promise<{ known: P[]; found: { key: string; name: string; detail: string; item: F }[] }>
   openFound: (item: F) => Promise<void>
+  /** Areas by name. `sure` is the one to go straight to, if it's clear. Throws if it can't look. */
+  findArea: (query: string, from: LatLng | null) => Promise<{ areas: HomeArea[]; sure: HomeArea | null }>
   addHref: (name: string) => string
   logHref: (place: P) => string
   onOpen: (href: string) => void
@@ -105,10 +110,15 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   const [filter, setFilter] = useState<Filter | null>(null)
   const [quietShown, setQuietShown] = useState(false)
   const [query, setQuery] = useState("")
+  const [entered, setEntered] = useState(0)
   const [greeting, setGreeting] = useState(false)
+  const [area, setArea] = useState<HomeArea | null>(null)
+  const [focus, setFocus] = useState<{ lat: number; lng: number; zoom: number } | null>(null)
+  const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<"load" | null>(null)
   const [openZoom, setOpenZoom] = useState<{ toZoom: number; ms?: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const searchBox = useRef<HTMLInputElement>(null)
   const live = useRef(props)
   live.current = props
 
@@ -181,6 +191,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   useEffect(() => {
     if (!bounds || !here) return
     const ctrl = new AbortController()
+    setLoading(true)
     const t = setTimeout(async () => {
       try {
         const r = await live.current.load(bounds, here, ctrl.signal)
@@ -189,6 +200,8 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
         setProblem(null)
       } catch {
         if (!ctrl.signal.aborted) setProblem("load")
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false)
       }
     }, 250)
     return () => { clearTimeout(t); ctrl.abort() }
@@ -231,9 +244,39 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   const unavailable = useCallback(() => { setNoMap(true); setView("list"); setPhase("ready") }, [])
   const select = useCallback((id: string | null) => { setGreeting(false); setSelectedId(id) }, [])
 
+  const goToArea = async (a: HomeArea) => {
+    searchBox.current?.blur()
+    setQuery("")
+    setFilter(null)
+    setSelectedId(null)
+    setGreeting(false)
+    setArea(a)
+    if (!noMap) {
+      const size = box.current?.getBoundingClientRect()
+      setFocus({ lat: a.lat, lng: a.lng, zoom: areaZoom(a.bounds, { width: size?.width ?? 390, height: size?.height ?? 760 }) })
+      setView("map")
+      return
+    }
+    setLoading(true)
+    try {
+      const { places } = await live.current.load(around(a, 0.028), here ?? a, new AbortController().signal)
+      add(places)
+      setNearby(places.map(p => p.id))
+      setProblem(null)
+    } catch {
+      setProblem("load")
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const near = nearby.map(id => known.get(id)).filter((p): p is P => !!p)
   const loudNear = near.filter(p => !quiet(p))
   const quietNear = near.length - loudNear.length
+  const inSight = (p: P) => (camera ? inView(p, camera) : nearby.includes(p.id))
+  const empty = !everyone.some(p => inSight(p) && !quiet(p))
+  // Still looking at the area they searched for.
+  const areaShown = area && (!camera || inView(area, camera)) ? area : null
   const ratedNear = near.filter(isRated).length
   const anyQuiet = everyone.some(quiet)
   const typed = query.trim()
@@ -248,7 +291,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           key={`${here.lat},${here.lng}`}
           center={here} pins={pins} theme={theme} label={`Map of ${copy.place[1]} near you`} noun={copy.place}
           height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={11}
-          coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX}
+          coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX} focus={focus}
           intro={openZoom} onIntroEnd={arrived} onUnavailable={unavailable}
           onCameraChange={setCamera} selectedId={selectedId} onSelect={select}
         />
@@ -271,7 +314,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
       {settled && (
         <div className={onMap ? "mh-bar" : "mh-bar mh-solid"}>
           <div className="mh-row">
-            <input type="search" className="mh-search" aria-label={copy.search} placeholder={copy.search} autoComplete="off" enterKeyHint="search"
+            <input ref={searchBox} type="search" className="mh-search" onKeyDown={e => { if (e.key === "Enter") setEntered(n => n + 1) }} aria-label={copy.search} placeholder={copy.search} autoComplete="off" enterKeyHint="search"
               value={query} onChange={e => { setQuery(e.target.value); setGreeting(false) }} />
             {!noMap && (
               <span className="mh-seg" role="group" aria-label="View">
@@ -292,17 +335,19 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
 
       {settled && typed && (
         <Results key="results" query={typed} here={here} local={everyone} copy={copy} signedIn={signedIn} find={props.find} openFound={props.openFound}
-          addHref={props.addHref} onPick={goTo} onOpen={onOpen} />
+          findArea={props.findArea} entered={entered} onArea={a => void goToArea(a)} near={camera ?? here} addHref={props.addHref} onPick={goTo} onOpen={onOpen} />
       )}
       {settled && !typed && view === "list" && (
-        <PlaceList places={shown.filter(p => near.length === 0 || !camera || inView(p, camera) || nearby.includes(p.id))} copy={copy} words={words} located={located}
-          isQuiet={isQuiet} hiddenQuiet={quietShown || filter ? 0 : quietNear} showQuiet={() => setQuietShown(true)} onOpen={onOpen} more={signedIn ? props.more : undefined} />
+        <PlaceList places={shown.filter(inSight)} copy={copy} words={words} located={located}
+          isQuiet={isQuiet} title={areaShown ? `good in ${areaShown.name}` : located && here && (!camera || inView(here, camera)) ? "good near you" : "good around here"}
+          loading={loading} hiddenQuiet={quietShown || filter ? 0 : everyone.filter(p => quiet(p) && inSight(p)).length} showQuiet={() => setQuietShown(true)} onOpen={onOpen} more={signedIn ? props.more : undefined} />
       )}
 
       {settled && onMap && (
         <div className="mh-foot">
           {problem && <p className="mh-note" role="status">Couldn’t load {copy.place[1]} just now. Move the map to try again.</p>}
-          {!problem && !selected && !greeting && total && total.all > total.shown && <p className="mh-note">Showing {total.shown} of {total.all}. Zoom in for the rest.</p>}
+          {!problem && !selected && !greeting && empty && !filter && (loading || total) && <p className="mh-note" role="status">{loading ? `Finding ${copy.place[1]}${areaShown ? ` in ${areaShown.name}` : ""}…` : `No ${copy.place[1]} here yet. Try zooming out.`}</p>}
+          {!problem && !selected && !greeting && !empty && total && total.all > total.shown && <p className="mh-note">Showing {total.shown} of {total.all}. Zoom in for the rest.</p>}
           {selected ? (
             <article className="mh-card" aria-label={selected.name}>
               <button type="button" className="mh-head" onClick={() => onOpen(signedIn ? `/place/${selected.id}` : signInHref)}>
@@ -344,6 +389,15 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
 const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 78).trim()}…` : text)
 const inView = (p: LatLng, { bounds: b }: MapCamera) => !b || (p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east)
 
+function PinIcon() {
+  return (
+    <svg className="mh-pin" width="22" height="26" viewBox="0 0 20 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M10 22 C10 22 2.5 14.5 2.5 9 A7.5 7.5 0 0 1 17.5 9 C17.5 14.5 10 22 10 22 Z" strokeLinejoin="round" />
+      <circle cx="10" cy="9" r="2.6" />
+    </svg>
+  )
+}
+
 function Row({ place, copy, located, words, onOpen }: { place: HomePlace; copy: HomeCopy; located: boolean; words?: Words; onOpen: () => void }) {
   return (
     <li>
@@ -359,15 +413,15 @@ function Row({ place, copy, located, words, onOpen }: { place: HomePlace; copy: 
   )
 }
 
-function PlaceList<P extends HomePlace>({ places, copy, words, located, isQuiet, hiddenQuiet, showQuiet, onOpen, more }: {
+function PlaceList<P extends HomePlace>({ places, copy, words, located, isQuiet, title, loading, hiddenQuiet, showQuiet, onOpen, more }: {
   places: P[]; copy: HomeCopy; words: Record<string, Words>; located: boolean; isQuiet: (p: P) => boolean
-  hiddenQuiet: number; showQuiet: () => void; onOpen: (href: string) => void; more?: { href: string; label: string }
+  title: string; loading: boolean; hiddenQuiet: number; showQuiet: () => void; onOpen: (href: string) => void; more?: { href: string; label: string }
 }) {
   const ranked = rankPlaces(places, isQuiet).slice(0, 60)
   return (
     <section className="mh-page" aria-label={copy.place[1]}>
-      <h1 className="t-display">good near {located ? "you" : "here"},<br />right now</h1>
-      {ranked.length === 0 && <p className="t-meta">Nothing here matches yet.</p>}
+      <h1 className="t-display">{title},<br />right now</h1>
+      {ranked.length === 0 && <p className="t-meta">{loading ? `Finding ${copy.place[1]}…` : "Nothing here matches yet."}</p>}
       <ul>{ranked.map(p => <Row key={p.id} place={p} copy={copy} located={located} words={words[p.id]} onOpen={() => onOpen(`/place/${p.id}`)} />)}</ul>
       {hiddenQuiet > 0 && <button type="button" className="mh-quietlink" onClick={showQuiet}>{plural(hiddenQuiet, ["big chain", "big chains"])} tucked away, show {hiddenQuiet === 1 ? "it" : "them"}</button>}
       {more && <button type="button" className="mh-quietlink" onClick={() => onOpen(more.href)}>{more.label}</button>}
@@ -375,13 +429,29 @@ function PlaceList<P extends HomePlace>({ places, copy, words, located, isQuiet,
   )
 }
 
-function Results<P extends HomePlace, F>({ query, here, local, copy, signedIn, find, openFound, addHref, onPick, onOpen }: {
+function Results<P extends HomePlace, F>({ query, here, near, entered, findArea, onArea, local, copy, signedIn, find, openFound, addHref, onPick, onOpen }: {
   query: string; here: LatLng | null; local: P[]; copy: HomeCopy; signedIn: boolean
+  /** Goes up each time they press enter. */
+  entered: number
+  /** Where the map is looking: areas close to it come first. */
+  near: LatLng | null; findArea: MapHomeProps<P, F>["findArea"]; onArea: (a: HomeArea) => void
   find: MapHomeProps<P, F>["find"]; openFound: MapHomeProps<P, F>["openFound"]
   addHref: (name: string) => string; onPick: (p: P) => void; onOpen: (href: string) => void
 }) {
   const [remote, setRemote] = useState<Awaited<ReturnType<typeof find>>>({ known: [], found: [] })
   const [opening, setOpening] = useState<string | null>(null)
+  const [areas, setAreas] = useState<{ query: string; state: "looking" | "failed" | HomeArea[] } | null>(null)
+  const look = areas?.query === query ? areas.state : null
+  const goThere = async () => {
+    setAreas({ query, state: "looking" })
+    try {
+      const { areas: matches, sure } = await findArea(query, near)
+      if (sure) onArea(sure)
+      else setAreas({ query, state: matches })
+    } catch {
+      setAreas({ query, state: "failed" })
+    }
+  }
   const findRef = useRef(find)
   findRef.current = find
   useEffect(() => {
@@ -398,9 +468,31 @@ function Results<P extends HomePlace, F>({ query, here, local, copy, signedIn, f
   for (const p of remote.known) if (!hits.has(p.id) && p.name.toLowerCase().includes(q)) hits.set(p.id, p)
   const ranked = rankPlaces([...hits.values()], () => false).slice(0, 25)
   const found = remote.found.filter(f => f.name.toLowerCase().includes(q))
+  // Enter: if no shop starts with what they typed, they mean an area.
+  const pressed = useRef(entered)
+  useEffect(() => {
+    if (pressed.current === entered) return
+    pressed.current = entered
+    if (query.length >= 2 && !ranked.some(p => p.name.toLowerCase().startsWith(q))) void goThere()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a key press
+  }, [entered])
   const mapped = (p: P) => p.lat !== 0 || p.lng !== 0
   return (
     <section className="mh-page mh-results" aria-label="Search results">
+      {query.length >= 2 && (Array.isArray(look) && look.length > 0
+        ? (
+          <ul aria-label="Which one?">{look.map(a => (
+            <li key={a.key}><button type="button" className="mh-li" onClick={() => onArea(a)}><PinIcon /><span className="mh-what"><b>{a.name}</b><span>{a.detail}</span></span></button></li>
+          ))}</ul>
+        ) : (
+          <button type="button" className="mh-li" disabled={look === "looking"} onClick={() => void goThere()}>
+            <PinIcon />
+            <span className="mh-what">
+              <b>go to “{clip(query)}”</b>
+              <span role="status">{look === "looking" ? "looking…" : look === "failed" ? "Couldn’t look that up just now. Tap to try again." : look ? "No city, neighbourhood or street by that name." : "a city, neighbourhood or street"}</span>
+            </span>
+          </button>
+        ))}
       <ul>{ranked.map(p => <Row key={p.id} place={p} copy={copy} located={!!here && mapped(p)} onOpen={() => (mapped(p) ? onPick(p) : onOpen(`/place/${p.id}`))} />)}</ul>
       {signedIn && found.length > 0 && <p className="t-label mh-gap">on the map, not here yet</p>}
       {signedIn && <ul>{found.map(f => (

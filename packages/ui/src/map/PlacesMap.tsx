@@ -46,6 +46,8 @@ export interface PlacesMapProps {
   onSelect?: (id: string | null) => void
   /** Opens a pin's link when there's no onSelect. */
   onOpen?: (href: string) => void
+  /** Somewhere to move to, e.g. a searched city. A new object moves the map again. */
+  focus?: { lat: number; lng: number; zoom: number } | null
   /** Names show from this zoom in. */
   labelZoom?: number
   /** Space at the bottom covered by a card or menu, in pixels. */
@@ -194,7 +196,7 @@ function groupElement(count: number, noun: [string, string], theme: MapTheme) {
  */
 export default function PlacesMap({
   center, pins, theme, label: regionLabel, noun, height = 420, borderRadius = 0, showMe = true, zoom = 14.5,
-  camera, onCameraChange, selectedId, onSelect, onOpen, labelZoom = LABEL_MIN_ZOOM, coveredBelow = 0, bare = false,
+  camera, onCameraChange, selectedId, onSelect, onOpen, labelZoom = LABEL_MIN_ZOOM, coveredBelow = 0, bare = false, focus = null,
   intro = null, onIntroEnd, onUnavailable,
 }: PlacesMapProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -531,6 +533,17 @@ export default function PlacesMap({
     map.easeTo({ center: [pin.lng, pin.lat], offset: [0, coveredBelow ? 0 : -60], padding: { top: 0, left: 0, right: 0, bottom: coveredBelow }, duration: 350 })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the selection changes
   }, [selectedId, ready])
+
+  // Go somewhere else: glide if it's close, jump if it's another city.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!ready || !map || !focus) return
+    const c = map.getCenter()
+    const target = { center: [focus.lng, focus.lat] as [number, number], zoom: focus.zoom, padding: { top: 0, left: 0, right: 0, bottom: coveredBelow } }
+    if (Math.hypot(c.lat - focus.lat, c.lng - focus.lng) < 0.15) map.easeTo({ ...target, duration: 700 })
+    else map.jumpTo(target)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- moves only when asked to
+  }, [focus, ready])
 
   const backToYou = () => {
     const map = mapRef.current

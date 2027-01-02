@@ -74,9 +74,47 @@ test("search finds a café and shows it on the map", async ({ page, context }) =
   await signInAs(context, "maya")
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
-  await page.getByLabel("search coffee").fill("ritual")
+  await page.getByLabel("search cafés or a city").fill("ritual")
   await page.getByRole("region", { name: "Search results" }).getByRole("button", { name: /^Ritual/ }).click()
   await expect(page.getByRole("article", { name: "Ritual" })).toBeVisible()
+})
+
+test("searching a city goes there, and asks which one when it isn't clear", async ({ page, context }) => {
+  const hit = (id: number, name: string, lat: number, lon: number, state: string) => ({
+    place_id: id, name, display_name: `${name}, ${state}`, lat: String(lat), lon: String(lon),
+    boundingbox: [lat - 0.05, lat + 0.05, lon - 0.05, lon + 0.05].map(String), address: { city: name, state, country: "United States" },
+  })
+  let asked = 0
+  await context.route(/nominatim\.openstreetmap\.org/, route => {
+    const url = new URL(route.request().url())
+    const areas = url.searchParams.get("layer") === "address"
+    if (areas) asked++
+    const body = !areas ? [] : url.searchParams.get("q") === "oakland"
+      ? [hit(1, "Oakland", 37.8044, -122.2712, "California")]
+      : [hit(2, "Springfield", 39.8, -89.65, "Illinois"), hit(3, "Springfield", 42.1, -72.59, "Massachusetts")]
+    return route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) })
+  })
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/")
+  await page.getByRole("button", { name: "skip" }).click()
+  const search = page.getByLabel("search cafés or a city")
+  await search.fill("oakland")
+  await expect(page.getByRole("button", { name: /go to “oakland”/ })).toBeVisible()
+  expect(asked).toBe(0) // typing alone never asks the shared service for areas
+  const loaded = page.waitForRequest(r => r.url().includes("/api/places/bbox") && Math.abs(Number(new URL(r.url()).searchParams.get("bounds")!.split(",")[0]) + 122.29) < 0.05)
+  await search.press("Enter")
+  await loaded
+  expect(asked).toBe(1)
+  await expect(search).toHaveValue("")
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Oakland/ })).toBeVisible()
+
+  await search.fill("springfield")
+  await page.getByRole("button", { name: /go to “springfield”/ }).click()
+  await page.getByRole("button", { name: /Springfield Massachusetts/ }).click()
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Springfield/ })).toBeVisible()
 })
 
 test("visitors can look around before joining, but people's words stay private", async ({ page, context }) => {

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import {
-  isBigCoffeeChain, distanceMetres, formatDistance, getCurrentPosition, importFoundPlace, searchPlaces, searchPlacesByName,
+  isBigCoffeeChain, distanceMetres, findAreas, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, searchPlacesByName,
   type CatalogPlace, type FoundPlace, type HomeMarks, type LatLng,
 } from "@niche/database"
 import { MapHome, type HomeCopy } from "@niche/ui/home"
@@ -15,7 +15,7 @@ import { APP_ID, isHomePlace } from "@/lib/brew"
 const COPY: HomeCopy = {
   question: "where’s the good coffee?",
   find: "find coffee near me",
-  search: "search coffee",
+  search: "search cafés or a city",
   place: ["café", "cafés"],
   shop: "café",
   log: ["cup", "cups"],
@@ -63,6 +63,11 @@ async function find(query: string, from: LatLng | null, signal: AbortSignal) {
   }
 }
 
+async function findArea(query: string, from: LatLng | null) {
+  const areas = await findAreas(query, from)
+  return { areas, sure: obviousArea(areas, from) }
+}
+
 /** brew's home: the map (see @niche/ui/home), with brew's words, colours and data. */
 export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks: HomeMarks }) {
   const router = useRouter()
@@ -76,7 +81,7 @@ export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks:
       storageKey="brew:home" copy={COPY} theme={theme} cup={<SteamingCup size={56} />}
       signedIn={signedIn} signInHref="/auth/login"
       words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
-      locate={getCurrentPosition} load={load} find={find} openFound={openFound}
+      locate={getCurrentPosition} load={load} find={find} findArea={findArea} openFound={openFound}
       addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
       fallback={FALLBACK} more={{ href: "/explore", label: "browse by drink, and your firsts" }}
     />

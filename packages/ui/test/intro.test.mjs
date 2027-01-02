@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { INTRO_MS, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
+import { INTRO_MS, areaZoom, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
 import { crowdedScores, scoreRadius } from "../src/map/cluster.ts"
 import { nameBox, placeNames } from "../src/map/names.ts"
 import { rankPlaces } from "../src/home/rank.ts"
@@ -93,4 +93,18 @@ test("names never run into each other or cover a pin, and the selected one alway
 test("with room to spare, every name shows, under its pin", () => {
   const pins = [1, 2, 3].map(i => ({ id: `p${i}`, x: 195, y: i * 150, r: 11, w: 90, h: 15, rank: 20 }))
   assert.deepEqual([...placeNames(pins, pins, { width: 390, height: 760 }).values()], ["below", "below", "below"])
+})
+
+test("searching a city lands close enough to fill in its shops, on any phone; a country shows whole", () => {
+  for (const lat of [0, 25, 43.5, 60]) for (const screen of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
+    const box = d => ({ west: -80 - d, east: -80 + d, south: lat - d, north: lat + d })
+    for (const d of [0, 0.005, 0.05, 0.3]) {
+      const z = areaZoom(box(d), screen)
+      const m = metresPerPixel(lat, z)
+      assert.ok((screen.height * m) / 111_320 <= 0.06, `${lat} ${d} tall`)
+      assert.ok((screen.width * m) / (111_320 * Math.cos((lat * Math.PI) / 180)) <= 0.06, `${lat} ${d} wide`)
+      assert.ok(z <= 15.5)
+    }
+    assert.ok(areaZoom(box(15), screen) < 7)
+  }
 })

@@ -1,7 +1,7 @@
 export type { MapTheme } from "./theme"
 export { buildMapStyle, OPENFREEMAP_ATTRIBUTION } from "./style"
 export { centroid, clusterPoints, crowdedScores, scoreRadius, type Cluster, type ScorePin, type ScreenPoint } from "./cluster"
-export { INTRO_MS, introReach, planIntro, zoomToFit } from "./intro"
+export { INTRO_MS, areaZoom, introReach, planIntro, zoomToFit } from "./intro"
 export { default as PlacesMap, type MapCamera, type MapPin, type Bounds, type PlacesMapProps } from "./PlacesMap"
 export { mapShades } from "./shades"
 export { BOBA_PALETTES, BREW_PALETTES, findPalette, paletteShades, type MapPalette, type MapPalettes } from "./palettes"

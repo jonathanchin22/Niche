@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import {
-  distanceMetres, formatDistance, getCurrentPosition, importFoundPlace, searchPlaces, searchPlacesByName,
+  distanceMetres, findAreas, formatDistance, getCurrentPosition, importFoundPlace, obviousArea, searchPlaces, searchPlacesByName,
   type CatalogPlace, type FoundPlace, type HomeMarks, type LatLng,
 } from "@niche/database"
 import { MapHome, type HomeCopy } from "@niche/ui/home"
@@ -15,7 +15,7 @@ import { APP_ID } from "@/lib/boba"
 const COPY: HomeCopy = {
   question: "what’s good near you?",
   find: "find boba near me",
-  search: "search boba",
+  search: "search shops or a city",
   place: ["boba spot", "boba spots"],
   shop: "shop",
   log: ["sip", "sips"],
@@ -63,6 +63,11 @@ async function find(query: string, from: LatLng | null, signal: AbortSignal) {
   }
 }
 
+async function findArea(query: string, from: LatLng | null) {
+  const areas = await findAreas(query, from)
+  return { areas, sure: obviousArea(areas, from) }
+}
+
 /** boba's home: the map (see @niche/ui/home), with boba's words, colours and data. */
 export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks: HomeMarks }) {
   const router = useRouter()
@@ -76,7 +81,7 @@ export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks:
       storageKey="boba:home" copy={COPY} theme={theme} cup={<BobaCup size={56} />}
       signedIn={signedIn} signInHref="/auth/login"
       words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
-      locate={getCurrentPosition} load={load} find={find} openFound={openFound}
+      locate={getCurrentPosition} load={load} find={find} findArea={findArea} openFound={openFound}
       addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
       fallback={FALLBACK} more={{ href: "/explore", label: "browse by drink, and your firsts" }}
     />
