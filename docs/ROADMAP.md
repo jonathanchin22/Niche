@@ -8,20 +8,30 @@ _Status (January 2027): the first slice and the map home have shipped (see "Prog
 Home is now the map (`packages/ui/src/home`, used by both apps). New features belong on it or around it: the map and its cards, the list, Friends, +, You. Take the highest item that isn't done. Items marked with a pull request were built for the old screens: bring that work over instead of starting again.
 
 1. **Put logged places on the map.** Most early logs were typed in by hand and have no location, so their scores and words never show up at home (every brew café, and 7 boba shops). When someone opens one of their own logs, or that place's page, ask "where is this?" with map suggestions to pick from. Never guess a location.
-2. **Picked for you: a shockwave on the map.** _First slice built (`packages/ui/src/home/pick.ts`); next: use toppings, tags and `taste_attributes` too._ One place a little way off that suits you sends out a slow wave, so there's a reason to scroll around. A little like Snap Map, only a little. Both apps.
+2. **Picked for you: a shockwave on the map.** _First slice built (`packages/ui/src/home/pick.ts`, [#40](https://github.com/jonathanchin22/Niche/pull/40)): don't build it again. Next: use toppings, tags and `taste_attributes` too._ One place a little way off that suits you sends out a slow wave, so there's a reason to scroll around. A little like Snap Map, only a little. Both apps.
    - **The pick:** somewhere semi-nearby (about 2 to 15 km, tune it) that you haven't logged. Score it on your own logs (drinks, toppings, tags and `taste_attributes` you rate highly), other people's reviews there (`steadyScore`), and people you follow. One tested function beside `rank.ts`.
    - **Say why, and only what's true:** "you love oolong, and people rate it here". With few logs of your own, say "well rated nearby". Where nobody has logged yet, say "nobody's tried this one, be the first"; never imply a match.
    - **The look:** it must not read as the rings on places rated 8+ (`pm-glow`). One wide, slow wave that crosses the streets around it, then a rest of several seconds. If the pick is off screen, the wave rolls in from that edge of the map, with a pointer that flies there.
    - **Restraint:** one pick at a time, changing daily, quiet once opened or dismissed. It goes off as the map loads. With reduced motion, a still halo.
    - **First slice:** works signed out and with few logs by using the honest fallbacks above. Gets much better after item 1.
-3. **Order it again** ([#27](https://github.com/jonathanchin22/Niche/pull/27)): one tap to log your usual. Both apps.
-4. **Invite links** ([#24](https://github.com/jonathanchin22/Niche/pull/24); #23 is an earlier duplicate): a friend's link that follows you both, and lands on a map where their places stand out.
-5. **Relevance.** Record when someone opens a place or taps its pin (place, app, day; counts only, no location), then rank by: logs and "want to try" first, recent and from friends above others, views a little. One function in `packages/ui/src/home/rank.ts`, with tests. Big chains stay last until people log there.
-6. **One line for your friends.** Ask for a short line when logging ("worth the line"), since these are the words that pop up in the opening. Keep the longer note optional.
-7. **A friend's latest, on the map.** Coming back to the map shows one new log from someone you follow beside its pin. At most one per visit.
-8. **Photos view.** A third view beside map and list: one drink per screen, from places in view, with "want to try" and "see the shop". Only once an area has about 10 photos.
-9. **Your taste** in You: brew's palate ([#28](https://github.com/jonathanchin22/Niche/pull/28); #25 is an earlier duplicate) and boba's sweet spot ([#29](https://github.com/jonathanchin22/Niche/pull/29)).
-10. **Trending.** A filter for places doing better than their own usual week, so small places can beat busy ones. Needs item 5, and about 30 logs a week in an area before it means anything; hide it where there's less.
+3. **Notifications, and follow back.** New followers, cheers, comments and saves, from You. Both apps.
+   - **Most of it exists:** triggers already fill the `notifications` table, and `getActivity` reads it for "lately" in Friends. Nobody is told there's anything new, and nothing ever sets `read`.
+   - **Build:** a bell at the top of You with a count of unread ones, a dot on You in the menu, and a page of them, newest first, with recent followers together at the top. Opening it marks them read. Then "lately" in Friends shows only friends' logs, so nothing appears twice.
+   - **Follow back:** beside each new follower you don't follow. Use the same button as the followers list (`/friends/following?show=followers`).
+   - Old unread ones from before this ships shouldn't all light up at once: count only the last 14 days. No push notifications yet, they come with the native app.
+4. **Order it again** ([#27](https://github.com/jonathanchin22/Niche/pull/27)): one tap to log your usual. Both apps.
+5. **Invite links** ([#24](https://github.com/jonathanchin22/Niche/pull/24); #23 is an earlier duplicate): a friend's link that follows you both, and lands on a map where their places stand out.
+6. **Messages between friends.** Start with the thing only Niche can do: send a friend a shop or a drink, with a few words, and they can reply. Both apps.
+   - **First slice:** "send to a friend" on a shop's card and page and on a drink, and a list of conversations reached from Friends (not a fifth menu item). Plain text plus the shop or drink as a card. New ones count in item 3's notifications.
+   - **Who:** only people who follow each other. Blocking ends the conversation both ways, and any message can be reported, with the existing `blocks` and `reports`.
+   - **Private by construction:** the database only lets the two people in a conversation read it, with tests that a third person can't. Limit how fast someone can send. Say in the privacy page that messages are stored and aren't end-to-end encrypted.
+   - **Not yet:** group chats, photos, typing or seen indicators.
+7. **Relevance.** Record when someone opens a place or taps its pin (place, app, day; counts only, no location), then rank by: logs and "want to try" first, recent and from friends above others, views a little. One function in `packages/ui/src/home/rank.ts`, with tests. Big chains stay last until people log there.
+8. **One line for your friends.** Ask for a short line when logging ("worth the line"), since these are the words that pop up in the opening. Keep the longer note optional.
+9. **A friend's latest, on the map.** Coming back to the map shows one new log from someone you follow beside its pin. At most one per visit.
+10. **Photos view.** A third view beside map and list: one drink per screen, from places in view, with "want to try" and "see the shop". Only once an area has about 10 photos.
+11. **Your taste** in You: brew's palate ([#28](https://github.com/jonathanchin22/Niche/pull/28); #25 is an earlier duplicate) and boba's sweet spot ([#29](https://github.com/jonathanchin22/Niche/pull/29)).
+12. **Trending.** A filter for places doing better than their own usual week, so small places can beat busy ones. Needs item 7, and about 30 logs a week in an area before it means anything; hide it where there's less.
 
 Keep: the opening stays under 6 seconds the first time and under 3 after that, can be skipped, and never blocks the map. People's notes and names are only shown to people who've joined.
 

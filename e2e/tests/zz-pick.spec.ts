@@ -21,7 +21,7 @@ for (const [app, port, who] of [["boba", 3200, "maya"], ["brew", 3100, "ines"]] 
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(500); await shot(page, `${app}-load${i}`) }
   await page.locator(".mh-hello").waitFor({ timeout: 25000 }); await page.waitForTimeout(400); await shot(page, `${app}-hello`)
   await page.waitForTimeout(9000)
-  await page.locator(".pm-edge").click(); await page.waitForTimeout(3500); await shot(page, `${app}-there`); await page.waitForTimeout(5500)
+  const edge = page.locator(".pm-edge:not([hidden])"); if (await edge.count()) await edge.click(); else await page.locator(".pm-calling > button").click(); await page.waitForTimeout(3500); await shot(page, `${app}-there`); await page.waitForTimeout(5500)
   await context.close()
   const b = readFileSync(await page.video()!.path()).toString("base64")
   for (let i = 0; i < b.length; i += 3000) console.log(`VID|${app}|${b.slice(i, i + 3000)}`)

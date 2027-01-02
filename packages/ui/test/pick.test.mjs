@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { importTs } from "../../../scripts/lib/import-ts.mjs"
+import { nestleScores, scoreRadius } from "../src/map/cluster.ts"
 import { edgePoint } from "../src/map/edge.ts"
 
 const { NO_TASTE, PICK_RANGE_M, pickForYou, pickWords } = await importTs(new URL("../src/home/pick.ts", import.meta.url).pathname)
@@ -64,4 +65,16 @@ test("the pointer is always on the clear part of the map, aimed at the pick, and
     assert.ok(Math.hypot(at.x + gap * Math.cos(a) - t.x, at.y + gap * Math.sin(a) - t.y) < 1e-6)
   }
   assert.equal(edgePoint({ x: 900, y: 300 }, { left: 0, right: 50, top: 0, bottom: 60 }), null) // no room
+})
+
+test("in any crowd, both the place you tapped and the one that's calling stay on the map", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = rand(seed)
+    const pins = Array.from({ length: 25 }, (_, i) => { const score = 5 + r() * 5; return { id: `s${i}`, x: r() * 220, y: r() * 220, score, r: scoreRadius(score) } })
+    const [tapped, calling] = [pins[0], pins[1]]
+    const { at, folded } = nestleScores(pins, [tapped.id, calling.id])
+    assert.ok(at.has(tapped.id))
+    if (Math.hypot(tapped.x - calling.x, tapped.y - calling.y) > tapped.r + calling.r) assert.ok(at.has(calling.id), `seed ${seed}`)
+    assert.equal(at.size + [...folded.values()].flat().length, pins.length)
+  }
 })

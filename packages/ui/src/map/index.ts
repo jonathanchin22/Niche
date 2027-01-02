@@ -1,6 +1,6 @@
 export type { MapTheme } from "./theme"
 export { buildMapStyle, OPENFREEMAP_ATTRIBUTION } from "./style"
-export { centroid, clusterPoints, crowdedScores, scoreRadius, type Cluster, type ScorePin, type ScreenPoint } from "./cluster"
+export { centroid, clusterPoints, nestleScores, scoreRadius, type Cluster, type ScorePin, type ScreenPoint } from "./cluster"
 export { edgePoint } from "./edge"
 export { INTRO_MS, areaZoom, introReach, planIntro, zoomToFit } from "./intro"
 export { default as PlacesMap, type MapCamera, type MapPin, type Bounds, type PlacesMapProps } from "./PlacesMap"
