@@ -6,6 +6,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000003', 'sam@example.com',    '{"username":"sam","display_name":"Sam","source_app_id":"brew"}'),
   ('00000000-0000-0000-0000-000000000004', 'jonah@example.com',  '{"username":"jonah","display_name":"Jonah","source_app_id":"brew"}'),
   ('00000000-0000-0000-0000-000000000008', 'leaving@example.com','{"username":"leaving","display_name":"Leaving Soon","source_app_id":"brew"}'),
+  -- Only for the pick of the day: no other test logs as her, so her taste stays put.
+  ('00000000-0000-0000-0000-000000000007', 'ines@example.com',   '{"username":"ines","display_name":"Ines","source_app_id":"brew"}'),
   ('00000000-0000-0000-0000-000000000009', 'newbie@example.com', '{"username":"newbie","display_name":"New Person","source_app_id":"brew"}')
 on conflict (id) do nothing;
 
@@ -13,8 +15,9 @@ insert into places (id, app_id, name, address, city, state, country, lat, lng, g
   ('10000000-0000-0000-0000-000000000001', 'brew', 'Sightglass', '270 7th St', 'San Francisco', 'CA', 'US', 37.7766, -122.4086, 'osm_node_1'),
   ('10000000-0000-0000-0000-000000000002', 'brew', 'Ritual', '1026 Valencia St', 'San Francisco', 'CA', 'US', 37.7564, -122.4213, 'osm_node_2'),
   ('10000000-0000-0000-0000-000000000003', 'brew', 'Blue Bottle', '66 Mint St', 'San Francisco', 'CA', 'US', 37.7823, -122.4073, 'osm_node_3'),
-  -- A few kilometres out, where maya hasn't been: her pick of the day.
+  -- A few kilometres out, with the hojicha ines loves: her pick of the day.
   ('10000000-0000-0000-0000-000000000004', 'brew', 'Fog Lane Coffee', '12 Fog Ln', 'San Francisco', 'CA', 'US', 37.7300, -122.4600, 'osm_node_4'),
+  ('10000000-0000-0000-0000-000000000031', 'brew', 'Far Away Tea and Coffee', '1 Far Rd', '', 'CA', 'US', 41.6000, -119.0000, 'osm_node_9031'),
   -- A city with a café named after it, far from everything else.
   ('10000000-0000-0000-0000-000000000011', 'brew', 'Testville', '1 Main St', 'Testville', 'CA', 'US', 40.1000, -121.0000, 'osm_node_9011'),
   ('10000000-0000-0000-0000-000000000012', 'brew', 'Corner Cup', '2 Main St', 'Testville', 'CA', 'US', 40.1010, -121.0010, 'osm_node_9012'),
@@ -41,7 +44,8 @@ insert into reviews (id, app_id, user_id, place_id, score, item_name, category, 
   -- someone maya doesn't follow (community tier)
   ('20000000-0000-0000-0000-000000000031', 'brew', '00000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 8.6, 'Gibraltar', 'gibraltar', 'barely there milk', '{}', now() - interval '2 days'),
   ('20000000-0000-0000-0000-000000000041', 'brew', '00000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000002', 6.5, 'Mocha', 'mocha', null, '{}', now() - interval '5 days'),
-  ('20000000-0000-0000-0000-000000000051', 'brew', '00000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 9.1, 'Kenya pour over', 'pour over', null, '{}', now() - interval '70 days')
+  ('20000000-0000-0000-0000-000000000051', 'brew', '00000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 9.1, 'Hojicha latte', 'latte', null, '{}', now() - interval '70 days'),
+  ('20000000-0000-0000-0000-000000000052', 'brew', '00000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000031', 9.4, 'Hojicha', null, null, '{}', now() - interval '80 days')
 on conflict (id) do nothing;
 
 update reviews set personal_rank = score where personal_rank is null;

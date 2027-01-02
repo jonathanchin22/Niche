@@ -50,7 +50,7 @@ test("home opens on the map, pulls back from you, and a café is two taps away",
 
 test("today's pick calls from off the map, flies you there, says why, then goes quiet", async ({ page, context }) => {
   await allowLocation(context)
-  await signInAs(context, "maya")
+  await signInAs(context, "ines")
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
   const pointer = page.getByRole("button", { name: "for you Fog Lane Coffee, off the map. Go there" })
@@ -58,7 +58,7 @@ test("today's pick calls from off the map, flies you there, says why, then goes 
   await page.screenshot({ path: shot("home-pick-edge") })
   await pointer.click()
   const card = page.getByRole("article", { name: "Fog Lane Coffee" })
-  await expect(card).toContainText("you love pour over, and someone here gave theirs 9.1")
+  await expect(card).toContainText("you love hojicha, and someone here gave theirs 9.1")
   await page.screenshot({ path: shot("home-pick-card") })
   await expect(page.locator(".pm-calling")).toHaveCount(1) // still going when you get there
   await page.getByRole("button", { name: "not rated yet", exact: true }).click() // closes the card
