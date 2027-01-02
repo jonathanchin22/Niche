@@ -18,6 +18,11 @@ const HIGHWAY = ["motorway", "trunk"]
 const MAJOR = ["primary", "secondary", "tertiary"]
 const MINOR = ["minor", "service"]
 
+/** The source, layer and image holding the space pins and their names take. */
+export const TAKEN = "taken"
+/** The see-through image's side, in pixels. */
+export const TAKEN_PX = 16
+
 /** Line width that doubles per zoom level, like the roads themselves. */
 function width(base: number, stops: [number, number][]): ExpressionSpecification {
   return ["interpolate", ["exponential", base], ["zoom"], ...stops.flat()]
@@ -40,6 +45,7 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
     glyphs: glyphsUrl,
     sources: {
       openmaptiles: { type: "vector", url: tilesUrl, attribution: OPENFREEMAP_ATTRIBUTION },
+      [TAKEN]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
     layers: [
       { id: "background", type: "background", paint: { "background-color": theme.background } },
@@ -136,10 +142,15 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
         paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.5, "text-opacity": 0.85 },
       },
       {
-        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: ((globalThis as any).V ?? {}).hoodFrom ?? 11, maxzoom: 16,
+        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 11, maxzoom: 16,
         filter: classIn(["suburb", "neighbourhood", "quarter"]),
-        layout: { "text-field": ["get", "name"], "text-font": ((globalThis as any).V ?? {}).soft ? REGULAR : BOLD, "text-size": ((globalThis as any).V ?? {}).soft ? ["interpolate", ["linear"], ["zoom"], 11, 9.5, 15, 12] : ["interpolate", ["linear"], ["zoom"], 11, 10.5, 15, 13], "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-max-width": 8, "text-padding": ((globalThis as any).V ?? {}).soft ? 22 : 2 },
-        paint: { "text-color": ((globalThis as any).V ?? {}).soft ?? theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": ((globalThis as any).V ?? {}).soft ? 1 : 1.6 },
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": REGULAR, "text-size": ["interpolate", ["linear"], ["zoom"], 11, 9.5, 15, 12], "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-max-width": 8,
+          // Steps aside for the app's pins and names, or goes without.
+          "text-variable-anchor": ["center", "top", "bottom", "left", "right"], "text-radial-offset": 1.2, "text-padding": 12,
+        },
+        paint: { "text-color": theme.areaName ?? theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": 1 },
       },
       {
         id: "place-town", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8, maxzoom: 14,
@@ -149,6 +160,11 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
           "text-size": ["interpolate", ["linear"], ["zoom"], 8, 13, 13, 18],
         },
         paint: { "text-color": theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": 2 },
+      },
+      // Nothing to see: it holds the space the app's own pins and names take, so map names keep clear. On top, so it's placed first.
+      {
+        id: TAKEN, type: "symbol", source: TAKEN,
+        layout: { "icon-image": TAKEN, "icon-allow-overlap": true, "icon-padding": 1 },
       },
     ],
   }

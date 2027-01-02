@@ -25,6 +25,8 @@ export interface MapTheme {
   /** Names of shops, and of cities and neighbourhoods. Default to `label`. */
   name?: string
   placeName?: string
+  /** Names of neighbourhoods, kept fainter than the shops. Defaults to `placeName`. */
+  areaName?: string
   halo: string
   /** A reviewed place's score pin, and its text. */
   pin: string

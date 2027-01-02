@@ -1,17 +1,19 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { Map as MapLibreMap, Marker } from "maplibre-gl"
+import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import "./places-map.css"
 import { centroid, clusterPoints, crowdedScores, scoreRadius } from "./cluster"
 import { INTRO_MS, introEase, planIntro } from "./intro"
-import { placeNames, type NamedPin, type Obstacle } from "./names"
-import { buildMapStyle } from "./style"
+import { nameBox, placeNames, shortName, tilesOver, type NamedPin, type Obstacle } from "./names"
+import { TAKEN, TAKEN_PX, buildMapStyle } from "./style"
 import type { MapTheme } from "./theme"
 
 /** A pin: reviewed places show their score; unreviewed ones a quiet dot. */
 export interface MapPin { id: string; name: string; lat: number; lng: number; score: number | null; href: string
+  /** Left off the end of its name on the map: "Ding Tea - Tustin" is "Ding Tea". */
+  city?: string
   /** A few words for its speech bubble during the opening. */
   quote?: string
   /** Drawn small and faint until someone reviews it (big chains). */
@@ -52,6 +54,8 @@ export interface PlacesMapProps {
   labelZoom?: number
   /** Space at the bottom covered by a card or menu, in pixels. */
   coveredBelow?: number
+  /** Space at the top covered by a search bar, in pixels. */
+  coveredAbove?: number
   /** Hides the +/− buttons (pinch and scroll still zoom). */
   bare?: boolean
   /**
@@ -85,7 +89,7 @@ const CLUSTER_MAX_ZOOM = 17
 
 type Entry =
   | { kind: "pin"; sig: string; marker: Marker; button: HTMLButtonElement; label: HTMLSpanElement; reviewed: boolean }
-  | { kind: "group"; sig: string; marker: Marker; button: HTMLButtonElement; label: HTMLSpanElement; at: { lat: number; lng: number }; r: number }
+  | { kind: "group"; sig: string; marker: Marker; button: HTMLButtonElement; at: { lat: number; lng: number }; r: number }
 
 const pinSig = (p: MapPin) => `${p.name}|${p.score ?? ""}|${p.lat}|${p.lng}|${p.quiet ? "q" : ""}`
 
@@ -119,7 +123,6 @@ function bubbleElement(pin: MapPin) {
 function nameElement(name: string, theme: MapTheme, rated: boolean) {
   const label = document.createElement("span")
   label.className = rated ? "pm-name pm-name-rated" : "pm-name"
-  if (((globalThis as any).V ?? {}).clean) name = name.replace(/\s*[-–—]\s*(Irvine|Tustin|Santa Ana|South Coast|Housemade Boba)$/i, "").replace(/ (Irvine|Santa Ana)$/i, "")
   label.textContent = name.length > 24 ? `${name.slice(0, 23).trim()}…` : name
   label.style.color = theme.name ?? theme.label
   label.style.setProperty("--pm-halo", theme.halo)
@@ -163,7 +166,7 @@ function pinElement(pin: MapPin, theme: MapTheme) {
       background: theme.halo, border: `2px solid ${theme.dot}`, transition: "transform .15s",
     })
   }
-  const label = nameElement(pin.name, theme, pin.score != null)
+  const label = nameElement(shortName(pin.name, pin.city), theme, pin.score != null)
   wrap.append(button, label)
   return { wrap, button, label }
 }
@@ -197,7 +200,7 @@ function groupElement(count: number, noun: [string, string], theme: MapTheme) {
  */
 export default function PlacesMap({
   center, pins, theme, label: regionLabel, noun, height = 420, borderRadius = 0, showMe = true, zoom = 14.5,
-  camera, onCameraChange, selectedId, onSelect, onOpen, labelZoom = LABEL_MIN_ZOOM, coveredBelow = 0, bare = false, focus = null,
+  camera, onCameraChange, selectedId, onSelect, onOpen, labelZoom = LABEL_MIN_ZOOM, coveredBelow = 0, coveredAbove = 0, bare = false, focus = null,
   intro = null, onIntroEnd, onUnavailable,
 }: PlacesMapProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -206,8 +209,8 @@ export default function PlacesMap({
   const [ready, setReady] = useState(false)
   const entries = useRef(new Map<string, Entry>())
   // Latest props, so the map doesn't rebuild when a parent re-renders.
-  const latest = useRef({ pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom })
-  latest.current = { pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom }
+  const latest = useRef({ pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom, coveredAbove, coveredBelow })
+  latest.current = { pins, onSelect, onCameraChange, onOpen, onIntroEnd, onUnavailable, theme, noun, labelZoom, coveredAbove, coveredBelow }
   // While the opening plays: the places it shows, and how to end it. `heading` outlives a skip that comes before the map is up.
   const heading = useRef<number | null>(null)
   if (intro) heading.current = intro.toZoom
@@ -270,14 +273,26 @@ export default function PlacesMap({
         named.push({ id, x, y, r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
       }
     }
-    for (const [id, m] of entries.current) {
+    for (const m of entries.current.values()) {
       if (m.kind !== "group") continue
       const { x, y } = pixel(map, m.at)
       obstacles.push({ x, y, r: m.r })
-      if (!opening.current && zoomNow >= namesFrom && !((globalThis as any).V ?? {}).bareGroups) named.push({ id, x, y, r: m.r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: 25 })
     }
-    const sides = placeNames(named, obstacles, { width, height })
-    for (const [id, m] of entries.current) m.label.dataset.side = sides.get(id) ?? ""
+    const sides = placeNames(named, obstacles, { width, height, coveredAbove: latest.current.coveredAbove, coveredBelow: latest.current.coveredBelow })
+    for (const [id, m] of entries.current) if (m.kind === "pin") m.label.dataset.side = sides.get(id) ?? ""
+
+    // The map's own names keep clear of all that; worked out again once it's still.
+    const taken = map.isMoving() ? undefined : map.getSource<GeoJSONSource>(TAKEN)
+    taken?.setData({
+      type: "FeatureCollection",
+      features: tilesOver([
+        ...obstacles.map(o => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r })),
+        ...named.flatMap(n => { const side = sides.get(n.id); return side ? [nameBox(n, side)] : [] }),
+      ], TAKEN_PX).map(({ x, y }) => {
+        const { lng, lat } = map.unproject([x, y])
+        return { type: "Feature" as const, properties: {}, geometry: { type: "Point" as const, coordinates: [lng, lat] } }
+      }),
+    })
   }
 
   /** While the map moves: at most every 120 ms. */
@@ -335,15 +350,9 @@ export default function PlacesMap({
       })
       const wrap = document.createElement("div")
       Object.assign(wrap.style, { display: "flex", justifyContent: "center" })
-      // Loudest member first, so the name on a group is a place you'd look for.
-      const lead = members.find(p => !p.quiet) ?? members[0]!
-      const label = nameElement(lead.name, t, false)
-      label.append(` +${members.length - 1}`)
-      const r = groupRadius(members.length)
-      label.style.setProperty("--pm-off", `${r}px`)
-      wrap.append(button, label)
+      wrap.append(button)
       const marker = new lib.Marker({ element: wrap, anchor: "center" }).setLngLat([at.lng, at.lat]).addTo(map)
-      entries.current.set(c.key, { kind: "group", sig: c.key, marker, button, label, at, r })
+      entries.current.set(c.key, { kind: "group", sig: c.key, marker, button, at, r: groupRadius(members.length) })
     }
     for (const [key, m] of entries.current) {
       if (!wanted.has(key)) { m.marker.remove(); entries.current.delete(key) }
@@ -390,6 +399,10 @@ export default function PlacesMap({
           bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
         })
       }
+      map.on("styleimagemissing", ({ id }) => {
+        if (id === TAKEN && !map?.hasImage(TAKEN)) map?.addImage(TAKEN, { width: TAKEN_PX, height: TAKEN_PX, data: new Uint8Array(TAKEN_PX * TAKEN_PX * 4) })
+      })
+      map.once("load", arrange)
       map.on("moveend", settled)
       map.on("move", arrangeSoon)
       // Tapping empty map closes the preview.

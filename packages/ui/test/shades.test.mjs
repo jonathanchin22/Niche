@@ -32,6 +32,7 @@ for (const [app, palettes] of [["boba", BOBA_PALETTES], ["brew", BREW_PALETTES]]
       assert.ok(grey(rgb(map.water)) - grey(rgb(map.highway)) >= 15)
       for (const area of ["landuse", "background", "town", "campus", "park"]) {
         assert.ok(contrast(map.placeName, map[area]) >= 4.5, `place names on ${area}`)
+        assert.ok(contrast(map.areaName, map[area]) >= 2, `neighbourhood names on ${area}`)
         assert.ok(contrast(PINS[app], map[area]) >= 7, `pins on ${area}`)
       }
     })
