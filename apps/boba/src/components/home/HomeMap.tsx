@@ -8,7 +8,7 @@ import {
 } from "@niche/database"
 import { MapHome, type HomeCopy } from "@niche/ui/home"
 import type { Bounds } from "@niche/ui/map"
-import { MAP_THEME } from "@/components/map/theme"
+import { useMapTheme } from "@/components/map/theme"
 import { BobaCup } from "@/components/ui/Doodles"
 import { APP_ID } from "@/lib/boba"
 
@@ -66,13 +66,14 @@ async function find(query: string, from: LatLng | null, signal: AbortSignal) {
 /** boba's home: the map (see @niche/ui/home), with boba's words, colours and data. */
 export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks: HomeMarks }) {
   const router = useRouter()
+  const theme = useMapTheme()
   const openFound = async (place: FoundPlace) => {
     const id = await importFoundPlace(createClient(), { app_id: APP_ID, place }).catch(() => null)
     if (id) router.push(`/place/${id}`)
   }
   return (
     <MapHome<CatalogPlace, FoundPlace>
-      storageKey="boba:home" copy={COPY} theme={MAP_THEME} cup={<BobaCup size={56} />}
+      storageKey="boba:home" copy={COPY} theme={theme} cup={<BobaCup size={56} />}
       signedIn={signedIn} signInHref="/auth/login"
       words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
       locate={getCurrentPosition} load={load} find={find} openFound={openFound}

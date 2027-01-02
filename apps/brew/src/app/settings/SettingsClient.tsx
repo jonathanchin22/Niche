@@ -6,6 +6,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { deleteMyAccount, unblockUser } from "@niche/database"
+import { BREW_PALETTES, MapColourPicker } from "@niche/ui/map"
+import { PIN_COLOUR, useMapColour } from "@/components/map/theme"
 import { Avatar, SectionHeading } from "@/components/ui/Primitives"
 
 type Person = { id: string; username: string; display_name: string; avatar_url: string | null }
@@ -24,6 +26,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, startBusy] = useTransition()
+  const [palette, choosePalette] = useMapColour()
 
   // They leave the list once it's saved, so walking away early can't lose it.
   const unblock = (person: Person) => startBusy(async () => {
@@ -78,6 +81,11 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
         <button type="button" onClick={signOut} disabled={busy} style={{ ...row, width: "100%", background: "none", border: "none", borderBottom: row.borderBottom, cursor: "pointer", textAlign: "left" }}>
           <span style={{ fontSize: 15 }}>sign out</span>
         </button>
+      </section>
+
+      <SectionHeading aside={<span className="t-label">on this device</span>}>map colour</SectionHeading>
+      <section style={{ padding: "4px 24px 0" }}>
+        <MapColourPicker palettes={BREW_PALETTES} value={palette.id} onChange={choosePalette} pin={PIN_COLOUR} />
       </section>
 
       <SectionHeading aside={<span className="t-label">{blocked.length}</span>}>blocked</SectionHeading>

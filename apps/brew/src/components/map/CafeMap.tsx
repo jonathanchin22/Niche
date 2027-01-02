@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { PlacesMap, type PlacesMapProps } from "@niche/ui/map"
-import { MAP_THEME } from "./theme"
+import { useMapTheme } from "./theme"
 
 export type { MapCamera, MapPin } from "@niche/ui/map"
 
@@ -15,5 +15,6 @@ const NOUN: PlacesMapProps["noun"] = ["café", "cafés"]
  */
 export default function CafeMap(props: Omit<PlacesMapProps, "theme" | "label" | "noun" | "onOpen">) {
   const router = useRouter()
-  return <PlacesMap {...props} theme={MAP_THEME} label="Map of cafés near you" noun={NOUN} borderRadius={2} onOpen={href => router.push(href)} />
+  const theme = useMapTheme()
+  return <PlacesMap {...props} key={theme.background} theme={theme} label="Map of cafés near you" noun={NOUN} borderRadius={2} onOpen={href => router.push(href)} />
 }

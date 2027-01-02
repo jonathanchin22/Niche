@@ -4,3 +4,6 @@ export { centroid, clusterPoints, crowdedScores, scoreRadius, type Cluster, type
 export { INTRO_MS, introReach, planIntro, zoomToFit } from "./intro"
 export { default as PlacesMap, type MapCamera, type MapPin, type Bounds, type PlacesMapProps } from "./PlacesMap"
 export { mapShades } from "./shades"
+export { BOBA_PALETTES, BREW_PALETTES, findPalette, paletteShades, type MapPalette, type MapPalettes } from "./palettes"
+export { default as MapColourPicker } from "./MapColourPicker"
+export { useMapPalette } from "./useMapPalette"

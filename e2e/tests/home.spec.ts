@@ -92,6 +92,24 @@ test("visitors can look around before joining, but people's words stay private",
   await expect(page).toHaveURL(/\/auth\/login/)
 })
 
+test("the map colour you pick in settings is the one home uses", async ({ page, context }) => {
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/settings")
+  const picker = page.getByRole("group", { name: "Map colour" })
+  await expect(picker.getByRole("button", { name: "house blend" })).toHaveAttribute("aria-pressed", "true")
+  await picker.getByRole("button", { name: "blueberry" }).click()
+  await expect(picker.getByRole("button", { name: "blueberry" })).toHaveAttribute("aria-pressed", "true")
+  await page.reload()
+  await expect(picker.getByRole("button", { name: "blueberry" })).toHaveAttribute("aria-pressed", "true")
+  await picker.screenshot({ path: shot("map-colours") })
+
+  await page.goto("/")
+  const [r, , b] = await page.getByRole("region", { name: "Map of cafés near you" })
+    .evaluate(el => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number))
+  expect(b!).toBeGreaterThan(r!) // blue, not brown
+})
+
 test("keeping your location to yourself still gets you a map", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto("/")

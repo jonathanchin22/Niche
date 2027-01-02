@@ -7,7 +7,7 @@ type BaseColours = Required<Pick<MapTheme,
 /** How light each part of the map is, 0–100. Areas step down from homes to water; lines are lightest or darkest. */
 export const SHADES: Record<keyof BaseColours, number> = {
   roadMajor: 99, roadMinor: 98, halo: 98,
-  landuse: 94, background: 91, building: 89, town: 88, roadCasing: 82, campus: 85, park: 81, rail: 76, water: 69,
+  landuse: 94, background: 90.5, building: 89, town: 87, roadCasing: 82, campus: 84, park: 80, rail: 76, water: 69,
   highway: 58, border: 42, label: 32, placeName: 27,
 }
 
