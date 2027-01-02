@@ -83,6 +83,8 @@ const START_ZOOM = 16.3
 const MIN_LOAD_ZOOM = 8
 /** The floating menu, and the card above it. */
 const MENU_PX = 96
+/** The search bar and filters over the top of the map. */
+const HEAD_PX = 110
 const CARD_PX = 234
 
 const metres = (m: number) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 9500 ? 1 : 0)} km`)
@@ -225,7 +227,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
     return true
   }), [everyone, quiet, quietShown, filter, friends, saved, selectedId])
   const pins = useMemo<MapPin[]>(() => shown.map(p => ({
-    id: p.id, name: p.name, lat: p.lat, lng: p.lng, href: `/place/${p.id}`,
+    id: p.id, name: p.name, city: p.city, lat: p.lat, lng: p.lng, href: `/place/${p.id}`,
     score: isRated(p) ? p.avg_score : null, quiet: quiet(p),
     quote: words[p.id] ? `“${words[p.id]!.text}”` : located ? `${metres(p.distance_m)} away` : undefined,
   })), [shown, quiet, words, located])
@@ -307,7 +309,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           key={`${here.lat},${here.lng}`}
           center={here} pins={pins} theme={theme} label={`Map of ${copy.place[1]} near you`} noun={copy.place}
           height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={11}
-          coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX} focus={focus}
+          coveredAbove={HEAD_PX} coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX} focus={focus}
           intro={openZoom} onIntroEnd={arrived} onUnavailable={unavailable}
           onCameraChange={setCamera} selectedId={selectedId} onSelect={select}
         />
