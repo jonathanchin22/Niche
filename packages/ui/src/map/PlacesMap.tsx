@@ -274,9 +274,9 @@ export default function PlacesMap({
       el.style.zIndex = selected ? "4" : rated ? "3" : "2"
       const r = rated ? (big ? scoreRadius(pin.score!) : 14) : pin.quiet ? 5 : big ? MARK_RADIUS_PX : 8
       m.label.style.setProperty("--pm-off", `${r}px`)
-      obstacles.push({ x, y, r })
+      obstacles.push({ x, y, r, minor: !rated && !selected })
       if (!opening.current && (selected || rated || zoomNow >= namesFrom)) {
-        named.push({ id, x, y, r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
+        named.push({ id, x, y, r, overMinor: rated, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
       }
     }
     for (const m of entries.current.values()) {

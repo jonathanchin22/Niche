@@ -37,3 +37,12 @@ test("tiles cover the whole of every box", () => {
     assert.ok(tiles.some(t => Math.abs(t.x - x) <= 8 && Math.abs(t.y - y) <= 8), `${x},${y}`)
   }
 })
+
+test("a rated place's name goes over an unrated dot rather than missing, but never over a score", () => {
+  const screen = { width: 390, height: 700 }
+  const pin = { id: "best", x: 200, y: 300, r: 24, w: 80, h: 15, rank: 2, overMinor: true }
+  const around = minor => [[0, 40], [60, 0], [-60, 0], [0, -40]].map(([x, y]) => ({ x: 200 + x, y: 300 + y, r: 11, minor }))
+  assert.equal(placeNames([pin], around(true), screen).get("best"), "below")
+  assert.equal(placeNames([pin], around(false), screen).has("best"), false)
+  assert.equal(placeNames([{ ...pin, overMinor: false }], around(true), screen).has("best"), false)
+})
