@@ -7,7 +7,7 @@ export interface HomeMarks {
   words: Record<string, { text: string; by: string | null }>
   /** Places you or someone you follow has logged at. */
   friendPlaceIds: string[]
-  /** Places of logs you've marked "want to try". */
+  /** Places on your "want to try" list, or with a drink that is. */
   savedPlaceIds: string[]
 }
 
@@ -27,16 +27,20 @@ export function bestWords(rows: readonly NoteRow[]): HomeMarks["words"] {
 export async function getHomeMarks(supabase: SupabaseClient, { app_id, user_id }: { app_id: AppId; user_id: string }): Promise<HomeMarks> {
   const { data: follows } = await supabase.from("follows").select("following_id").eq("follower_id", user_id)
   const circle = [user_id, ...(follows ?? []).map((f: { following_id: string }) => f.following_id)]
-  const [notes, been, saves] = await Promise.all([
+  const [notes, been, saves, placeSaves] = await Promise.all([
     supabase.from("reviews").select("place_id, note, user:profiles!reviews_user_id_fkey(username)")
       .eq("app_id", app_id).not("note", "is", null).order("score", { ascending: false }).limit(500),
     supabase.from("reviews").select("place_id").eq("app_id", app_id).in("user_id", circle).limit(1000),
     supabase.from("review_saves").select("review:reviews!review_saves_review_id_fkey(place_id, app_id)").eq("user_id", user_id).limit(300),
+    supabase.from("place_saves").select("place_id").eq("user_id", user_id).limit(300),
   ])
   const ids = (list: (string | null | undefined)[]) => [...new Set(list.filter((id): id is string => !!id))]
   return {
     words: bestWords(notes.data ?? []),
     friendPlaceIds: ids((been.data ?? []).map((r: { place_id: string | null }) => r.place_id)),
-    savedPlaceIds: ids((saves.data ?? []).filter((s: { review: { app_id: AppId } | null }) => s.review?.app_id === app_id).map((s: { review: { place_id: string } }) => s.review.place_id)),
+    savedPlaceIds: ids([
+      ...(placeSaves.data ?? []).map((r: { place_id: string }) => r.place_id),
+      ...(saves.data ?? []).filter((s: { review: { app_id: AppId } | null }) => s.review?.app_id === app_id).map((s: { review: { place_id: string } }) => s.review.place_id),
+    ]),
   }
 }

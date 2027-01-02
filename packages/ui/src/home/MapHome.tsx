@@ -5,6 +5,7 @@ import { areaZoom, introReach, zoomToFit } from "../map/intro"
 import PlacesMap, { type Bounds, type MapCamera, type MapPin } from "../map/PlacesMap"
 import type { MapTheme } from "../map/theme"
 import PlaceClosed from "../place/PlaceClosed"
+import WantToTry from "../place/WantToTry"
 import "./home.css"
 import { isRated, rankPlaces } from "./rank"
 import { firstOpen, readHome, writeHome } from "./state"
@@ -70,6 +71,10 @@ export interface MapHomeProps<P extends HomePlace, F> {
   addHref: (name: string) => string
   logHref: (place: P) => string
   onOpen: (href: string) => void
+  /** Puts a place on your "want to try" list, or takes it off. */
+  savePlace: (place: P, saved: boolean) => Promise<void>
+  /** Places by id, wherever they are: your list, when you ask to see it. */
+  loadPlaces: (ids: string[], from: LatLng | null) => Promise<P[]>
   /** Says a place has closed (true), or takes that back (null). Resolves to whether it now counts as closed. */
   sayClosed: (place: P, closed: boolean | null) => Promise<boolean>
   /** Where the map opens for someone who keeps their location to themselves. */
@@ -131,7 +136,13 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   live.current = props
 
   const friends = useMemo(() => new Set(props.friendPlaceIds), [props.friendPlaceIds])
-  const saved = useMemo(() => new Set(props.savedPlaceIds), [props.savedPlaceIds])
+  // Saved or taken off here, on top of what the page came with.
+  const [savedHere, setSavedHere] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const saved = useMemo(() => {
+    const ids = new Set(props.savedPlaceIds)
+    for (const [id, on] of savedHere) { if (on) ids.add(id); else ids.delete(id) }
+    return ids
+  }, [props.savedPlaceIds, savedHere])
   const add = useCallback((places: P[]) => setKnown(prev => {
     const next = new Map(prev)
     for (const p of places) next.set(p.id, p)
@@ -216,7 +227,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   }, [bounds, here, add])
 
   const everyone = useMemo(() => [...known.values()], [known])
-  const quiet = useCallback((p: P) => !isRated(p) && isQuiet(p), [isQuiet])
+  const quiet = useCallback((p: P) => !isRated(p) && !saved.has(p.id) && isQuiet(p), [isQuiet, saved])
   const shown = useMemo(() => everyone.filter(p => {
     if (p.id === selectedId) return true
     if (quiet(p) && !quietShown) return false
@@ -251,6 +262,15 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
   }, [greeting])
   const unavailable = useCallback(() => { setNoMap(true); setView("list"); setPhase("ready") }, [])
   const select = useCallback((id: string | null) => { setGreeting(false); setGone(null); setSelectedId(id) }, [])
+  const save = async (p: P, on: boolean) => {
+    await props.savePlace(p, on)
+    setSavedHere(prev => new Map(prev).set(p.id, on))
+  }
+  // Your list can be anywhere, not just where the map has been.
+  const showList = async () => {
+    const missing = [...saved].filter(id => !known.has(id))
+    if (missing.length > 0) add(await props.loadPlaces(missing, here).catch(() => []))
+  }
   const closeFor = (p: P) => {
     setKnown(prev => new Map([...prev].filter(([id]) => id !== p.id)))
     setSelectedId(null)
@@ -344,7 +364,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
             <div className="mh-chips">
               {([["rated", "rated", true], ["friends", "friends went", signedIn], ["new", "not rated yet", true], ["saved", "want to try", signedIn]] as const)
                 .filter(([, , ok]) => ok)
-                .map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(f => (f === key ? null : key)); select(null) }}>{label}</button>)}
+                .map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(f => (f === key ? null : key)); select(null); if (key === "saved" && filter !== key) void showList() }}>{label}</button>)}
               {anyQuiet && <button type="button" className="mh-dashed" aria-pressed={quietShown} onClick={() => { setQuietShown(q => !q); setGreeting(false) }}>big chains</button>}
             </div>
           )}
@@ -366,6 +386,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
           {problem && <p className="mh-note" role="status">Couldn’t load {copy.place[1]} just now. Move the map to try again.</p>}
           {!problem && !selected && !greeting && empty && !filter && (loading || total) && <p className="mh-note" role="status">{loading ? `Finding ${copy.place[1]}${areaShown ? ` in ${areaShown.name}` : ""}…` : `No ${copy.place[1]} here yet. Try zooming out.`}</p>}
           {!problem && !selected && !greeting && !empty && total && total.all > total.shown && <p className="mh-note">Showing {total.shown} of {total.all}. Zoom in for the rest.</p>}
+          {filter === "saved" && !selected && !shown.some(inSight) && <p className="mh-note" role="status">{saved.size === 0 ? `Nothing on your list yet. Open any ${copy.shop} to add it.` : "Nothing from your list in view. Try zooming out."}</p>}
           {gone && !selected && <p className="mh-note" role="status">{gone.name} is off the map. Thanks! <button type="button" className="mh-undo" onClick={() => void bringBack(gone)}>undo</button></p>}
           {selected ? (
             <article className="mh-card" aria-label={selected.name}>
@@ -384,7 +405,12 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(props.logHref(selected))}>{copy.logHere}</button></>
                   : <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(signInHref)}>sign in to see more</button>}
               </div>
-              {signedIn && <PlaceClosed key={selected.id} name={selected.name} closed={false} said={null} onSay={c => props.sayClosed(selected, c)} onClosed={() => closeFor(selected)} />}
+              {signedIn && (
+                <div className="mh-more" key={selected.id}>
+                  <WantToTry small saved={saved.has(selected.id)} onSave={on => save(selected, on)} />
+                  <PlaceClosed name={selected.name} closed={false} said={null} onSay={c => props.sayClosed(selected, c)} onClosed={() => closeFor(selected)} />
+                </div>
+              )}
             </article>
           ) : greeting && (
             <div className="mh-card mh-hello" role="status">

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { byScore, firstProgress, getFirstReviewCount, getFollowing, getSavedReviews, getUserReviews, getUserStats } from "@niche/database"
+import type { Place } from "@niche/shared-types"
+import { byScore, firstProgress, getFirstReviewCount, getFollowing, getSavedPlaces, getSavedReviews, getUserReviews, getUserStats } from "@niche/database"
 import FirstBadgeRow from "@/components/badges/FirstBadgeRow"
 import BackButton from "@/components/ui/BackButton"
 import { SleepyPearl } from "@/components/ui/Doodles"
@@ -26,11 +27,12 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
   const activeTab: Tab = tab === "try" && !isOwn ? "cups" : tab
   const base = isOwn ? "/profile" : `/profile/${profile.username}`
 
-  const [stats, following, reviewsPage, saved, firsts] = await Promise.all([
+  const [stats, following, reviewsPage, saved, savedPlaces, firsts] = await Promise.all([
     getUserStats(supabase, { user_id: profile.id, app_id: APP_ID }),
     getFollowing(supabase, profile.id),
     getUserReviews(supabase, { user_id: profile.id, app_id: APP_ID, limit: 60 }).catch(() => ({ data: [] })),
     isOwn ? getSavedReviews(supabase, { user_id: profile.id, app_id: APP_ID }).catch(() => []) : Promise.resolve([]),
+    isOwn ? getSavedPlaces(supabase, { user_id: profile.id, app_id: APP_ID }).catch(() => []) : Promise.resolve([]),
     getFirstReviewCount(supabase, { user_id: profile.id, app_id: APP_ID }).catch(() => 0),
   ])
   const firstsProgress = firstProgress(firsts)
@@ -45,9 +47,9 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
     { key: "ranked", label: "ranked", panel: (reviews.length === 0
           ? <EmptyState title="nothing ranked yet" body={isOwn ? "Log a few sips and score them — your list builds itself." : `${profile.display_name} hasn't ranked anything yet.`} />
           : <RankedList reviews={reviews} />) },
-    ...(isOwn ? [{ key: "try" as const, label: "want to try", panel: (saved.length === 0
-          ? <EmptyState title="nothing saved yet" body="Tap want to try on any friend's drink and it'll wait for you here." action={{ href: "/", label: "find something good" }} />
-          : <CupGrid reviews={saved} />) }] : []),
+    ...(isOwn ? [{ key: "try" as const, label: "want to try", panel: (saved.length === 0 && savedPlaces.length === 0
+          ? <EmptyState title="nothing saved yet" body="Tap want to try on a shop, or on any friend's drink, and it'll wait for you here." action={{ href: "/", label: "find something good" }} />
+          : <><SavedPlaces places={savedPlaces} />{saved.length > 0 && <CupGrid reviews={saved} />}</>) }] : []),
     { key: "cafes", label: "shops", panel: <PlaceList reviews={reviews} /> },
   ]
 
@@ -227,5 +229,22 @@ function EmptyState({ title, body, action }: { title: string; body: string; acti
         </Link>
       )}
     </section>
+  )
+}
+
+/** Shops on your "want to try" list, newest first. */
+function SavedPlaces({ places }: { places: Place[] }) {
+  if (places.length === 0) return null
+  return (
+    <ul aria-label="Saved shops" style={{ listStyle: "none", margin: 0, padding: "0 24px 24px" }}>
+      {places.map(p => (
+        <li key={p.id}>
+          <Link href={`/place/${p.id}`} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "14px 0", borderBottom: "1px solid var(--c-rule)" }}>
+            <span className="t-title" style={{ fontSize: 22, flexGrow: 1 }}>{p.name}</span>
+            <span style={{ fontSize: 12, color: "var(--c-mid)", flexShrink: 0 }}>{p.closed ? "closed for good" : p.city}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }

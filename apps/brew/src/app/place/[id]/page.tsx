@@ -1,12 +1,13 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getServerSession } from "@niche/auth/server"
-import { getFirstLog, getFollowing, getMyClosedReport, getPlaceById, getPlaceReviews } from "@niche/database"
+import { getFirstLog, getFollowing, getMyClosedReport, getPlaceById, getPlaceReviews, isPlaceSaved } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import BackButton from "@/components/ui/BackButton"
 import PlaceMapCard from "@/components/map/PlaceMapCard"
 import PinPlaceButton from "@/components/map/PinPlaceButton"
 import ClosedReport from "@/components/place/ClosedReport"
+import SavePlace from "@/components/place/SavePlace"
 import { CupTile, PlusIcon, SectionHeading } from "@/components/ui/Primitives"
 import { formatScore, isHomePlace, type Cup, type Person } from "@/lib/brew"
 
@@ -14,12 +15,13 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
   const { supabase, user } = await getServerSession()
   if (!user) return null
 
-  const [place, items, following, firstLog, saidClosed] = await Promise.all([
+  const [place, items, following, firstLog, saidClosed, saved] = await Promise.all([
     getPlaceById(supabase, params.id),
     getPlaceReviews(supabase, { place_id: params.id, limit: 60 }),
     getFollowing(supabase, user.id),
     getFirstLog(supabase, params.id).catch(() => null),
     getMyClosedReport(supabase, params.id, user.id),
+    isPlaceSaved(supabase, { place_id: params.id, user_id: user.id }).catch(() => false),
   ])
   if (!place || isHomePlace(place)) notFound()
 
@@ -93,6 +95,7 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
         <Link href={`/log?place=${place.id}`} className="btn btn-primary" style={{ padding: 0 }}><PlusIcon size={14} />{firstCup ? "log the first cup" : "log a cup here"}</Link>
         <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ padding: 0 }}>directions ↗</a>
       </div>
+      <div style={{ display: "grid", padding: "10px 24px 0" }}><SavePlace id={place.id} userId={user.id} saved={saved} /></div>
       {place.closed && <p className="t-meta" style={{ padding: "14px 24px 0", fontSize: 14 }}>This café has closed for good.</p>}
 
       {firstCup && (

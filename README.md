@@ -115,6 +115,7 @@ Production is up to date through `013` (applied September 2026). Recent ones:
 - `016_closed_places.sql`: shops that have closed for good leave the map, lists and search but
   keep their page and reviews. Either the map data says so (`sync_listed_closed()`, run by the
   monthly import) or people do (`say_place_closed()`: two people, or one in `place_checkers`).
+- `017_place_saves.sql`: "want to try" for places, private to you.
 
 ### Place catalog and classification
 
