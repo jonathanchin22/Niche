@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useState } from "react"
 import "./map-colour.css"
 import { findPalette, paletteShades, type MapPalette, type MapPalettes } from "./palettes"
 
@@ -23,7 +23,7 @@ function Swatch({ palette, pin }: { palette: MapPalette; pin: string }) {
   )
 }
 
-/** Picks the colour of your map. Changes straight away; there's nothing to save. */
+/** Picks the colour of your map, from previews that fold away. Changes straight away; there's nothing to save. */
 export default function MapColourPicker({ palettes, value, onChange, pin }: {
   palettes: MapPalettes
   value: string
@@ -32,17 +32,22 @@ export default function MapColourPicker({ palettes, value, onChange, pin }: {
   pin: string
 }) {
   const [failed, setFailed] = useState(false)
-  const id = useId()
+  const current = findPalette(palettes, value)
   return (
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <span style={{ flex: "0 0 96px" }}><Swatch palette={findPalette(palettes, value)} pin={pin} /></span>
-        <label htmlFor={id} className="sr-only">Map colour</label>
-        <select id={id} className="map-colour-select" value={value} onChange={e => setFailed(!onChange(e.target.value))}>
-          {palettes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+    <details className="map-colour">
+      <summary>
+        <span className="map-colour-now"><Swatch palette={current} pin={pin} /></span>
+        <span className="sr-only">Map colour: </span>{current.name}
+      </summary>
+      <div role="group" aria-label="Map colour" className="map-colour-grid">
+        {palettes.map(p => (
+          <button key={p.id} type="button" aria-pressed={p.id === current.id} onClick={() => setFailed(!onChange(p.id))}>
+            <span className="map-colour-ring"><Swatch palette={p} pin={pin} /></span>
+            {p.name}
+          </button>
+        ))}
       </div>
       {failed && <p role="alert" className="t-meta" style={{ paddingTop: 12 }}>This browser isn’t letting us remember your choice (private mode?).</p>}
-    </div>
+    </details>
   )
 }
