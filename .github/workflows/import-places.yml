@@ -1,12 +1,14 @@
 name: Import places
 
-# Fills the place catalog for a whole region from OpenStreetMap and Overture
-# Maps (scripts/places/import.mjs), then marks it seeded so the apps stop
-# asking Overpass about it on demand. Monthly, so new cafés and tea shops
-# appear and the region stays seeded (on-demand seeding resumes after 30
-# days). Skips cleanly until these repo secrets exist: SUPABASE_URL,
-# SUPABASE_SERVICE_ROLE_KEY. Run it by hand with "dry run" to see the counts
-# and the batches (uploaded as an artifact) before anything is written.
+# Fills the place catalog for states, provinces or whole countries from
+# OpenStreetMap and Overture Maps (scripts/places/import.mjs). Monthly for the
+# US and Canada, so new cafés and tea shops appear. Skips cleanly until these
+# repo secrets exist: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. Run it by hand
+# with "dry run" to see the counts and the batches (uploaded as an artifact)
+# before anything is written.
+#
+# A pull request that touches the import runs it against the real sources for
+# two small places, writing nothing: the sources' formats change without notice.
 
 on:
   schedule:
@@ -14,26 +16,32 @@ on:
   workflow_dispatch:
     inputs:
       region:
-        description: "Region to import"
-        type: choice
-        options: [socal, oc]
-        default: socal
+        description: "US, CA, or codes such as US-CA or CA-ON (several with commas)"
+        type: string
+        default: CA-ON
       dry_run:
         description: "Fetch and classify only; write nothing"
         type: boolean
-        default: false
+        default: true
+  pull_request:
+    paths:
+      - scripts/places/**
+      - scripts/overture/**
+      - packages/database/src/catalog.ts
+      - packages/database/src/nearby.ts
+      - .github/workflows/import-places.yml
 
 concurrency:
-  group: import-places
-  cancel-in-progress: false
+  group: import-places-${{ github.event_name == 'pull_request' && github.ref || 'write' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300
     env:
-      REGION: ${{ inputs.region || 'socal' }}
-      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      REGION: ${{ github.event_name == 'pull_request' && 'CA-ON,US-CA' || inputs.region || 'US,CA' }}
+      DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && '1' || '' }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
@@ -70,11 +78,15 @@ jobs:
         if: steps.secrets.outputs.skip != '1'
         run: node --test scripts/places/*.test.mjs
 
+      - name: Check on-demand seeding against OpenStreetMap
+        if: github.event_name == 'pull_request'
+        run: node scripts/places/check-seeding.mjs
+
       - name: Export from Overture Maps
         if: steps.secrets.outputs.skip != '1'
         run: |
           python3 scripts/overture/export.py --release latest \
-            --bbox="$(node scripts/places/import.mjs --region "$REGION" --print-box)" \
+            --countries "$(node scripts/places/import.mjs --region "$REGION" --print-countries)" \
             --names "$(node scripts/places/import.mjs --print-boba-names)" \
             --out overture.json
 
@@ -86,6 +98,6 @@ jobs:
         if: always() && steps.secrets.outputs.skip != '1'
         uses: actions/upload-artifact@v4
         with:
-          name: places-${{ env.REGION }}
+          name: places
           path: places-out
           retention-days: 14

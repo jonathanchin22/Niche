@@ -1,69 +1,73 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  BOBA_EXPORT_NAMES, REGIONS, asRow, batches, closures, dedupe, inBox, inUS, osmPlaces, overpassTileQuery, overturePlaces, tiles,
+  BOBA_EXPORT_NAMES, SUBDIVISIONS, asRow, batches, cellCounts, closures, dedupe, osmPlaces, overpassRegionQuery, overturePlaces, parseRegion, regionFeatures,
 } from "./lib.mjs"
 
-const SOCAL = REGIONS.socal.box
+const CALIFORNIA = parseRegion("US-CA")
+const ONTARIO = parseRegion("CA-ON")
 
-test("the border: Tijuana and Tecate are out, San Ysidro, Chula Vista and LA are in", () => {
-  assert.equal(inUS(32.5149, -117.0382), false) // Tijuana
-  assert.equal(inUS(32.5650, -116.6300), false) // Tecate
-  assert.equal(inUS(32.5556, -117.0470), true) // San Ysidro
-  assert.equal(inUS(32.6401, -117.0842), true) // Chula Vista
-  assert.equal(inUS(34.0522, -118.2437), true) // Los Angeles
-  assert.equal(inUS(32.5800, -117.1300), true) // Imperial Beach
+test("a region is one state or province, several, or a whole country", () => {
+  assert.deepEqual(CALIFORNIA, [{ country: "US", state: "CA" }])
+  assert.deepEqual(parseRegion("ca-on, us-ny"), [{ country: "CA", state: "ON" }, { country: "US", state: "NY" }])
+  assert.equal(parseRegion("CA").length, 13)
+  assert.equal(parseRegion("US").length, 51)
+  assert.equal(parseRegion("US,CA,US-CA").length, 64)
+  for (const bad of ["", "socal", "MX", "US-ON", "CA-CA", "US-", "US-CA-LA", "constructor"]) assert.throws(() => parseRegion(bad), /unknown region/, bad)
 })
 
-test("the region takes in LA, OC, the Inland Empire and San Diego", () => {
-  for (const [lat, lng] of [[34.0522, -118.2437], [33.6846, -117.8265], [34.1083, -117.2898], [33.9533, -117.3962], [32.7157, -117.1611], [33.4936, -117.1484], [34.4208, -118.5]]) {
-    assert.ok(inBox(SOCAL, lat, lng), `${lat},${lng}`)
+test("every state and province code is listed once", () => {
+  for (const states of Object.values(SUBDIVISIONS)) {
+    assert.equal(new Set(states).size, states.length)
+    assert.ok(states.every(s => /^[A-Z]{2}$/.test(s)))
   }
-  assert.equal(inBox(SOCAL, 37.7749, -122.4194), false) // San Francisco
 })
 
-test("tiles cover the box exactly once", () => {
-  const t = tiles(SOCAL, 0.5)
-  assert.equal(t.length, 6 * 5)
-  const area = t.reduce((a, x) => a + (x.east - x.west) * (x.north - x.south), 0)
-  assert.ok(Math.abs(area - (SOCAL.east - SOCAL.west) * (SOCAL.north - SOCAL.south)) < 1e-9)
-  for (const x of t) assert.ok(x.west >= SOCAL.west && x.east <= SOCAL.east && x.south >= SOCAL.south && x.north <= SOCAL.north && x.west < x.east && x.south < x.north)
-})
-
-test("one Overpass query asks for both apps' candidates in the tile", () => {
-  const q = overpassTileQuery({ west: -118, south: 33.5, east: -117.5, north: 34 })
-  assert.match(q, /\(33\.5,-118,34,-117\.5\)/)
-  assert.match(q, /"amenity"="cafe"/)
+test("one Overpass query asks for both apps' candidates inside the boundary, and for the boundary", () => {
+  const q = overpassRegionQuery({ country: "CA", state: "ON" })
+  assert.match(q, /"ISO3166-2"="CA-ON"/)
+  assert.match(q, /\.region out tags;/)
+  assert.match(q, /"amenity"="cafe"\]\(area\.region\)/)
   assert.match(q, /bubble_tea/)
-  assert.match(q, /\[out:json\]/)
 })
 
 const node = (id, lat, lon, tags) => ({ type: "node", id, lat, lon, tags })
 
-test("OpenStreetMap: each app keeps its own kind of place, inside the region and the US", () => {
-  const els = [
-    node(1, 33.68, -117.82, { name: "Kéan Coffee", amenity: "cafe" }),
-    node(2, 33.69, -117.83, { name: "Tiger Sugar", amenity: "cafe", cuisine: "bubble_tea" }),
-    node(3, 32.52, -117.03, { name: "Café Tijuana", amenity: "cafe" }), // Mexico
-    node(4, 37.77, -122.41, { name: "Sightglass", amenity: "cafe" }), // outside the region
-    node(5, 33.70, -117.84, { name: "Starbucks", amenity: "cafe", brand: "Starbucks" }),
-    node(6, 33.71, -117.85, { amenity: "cafe" }), // no name
-  ]
-  const brew = osmPlaces("brew", els, SOCAL)
-  assert.deepEqual(brew.map(p => p.name).sort(), ["Kéan Coffee", "Starbucks"])
+const boundary = { type: "area", id: 3600068841, tags: { "ISO3166-2": "CA-ON" } }
+const located = (elements, [region]) => regionFeatures({ elements: [boundary, ...elements] }, region)
+
+test("OpenStreetMap: each app keeps its own kind of place, in the state it was asked for", () => {
+  const els = located([
+    node(1, 43.46, -80.52, { name: "Seven Shores", amenity: "cafe" }),
+    node(2, 43.47, -80.53, { name: "Tiger Sugar", amenity: "cafe", cuisine: "bubble_tea" }),
+    node(5, 43.48, -80.54, { name: "Starbucks", amenity: "cafe", brand: "Starbucks", "addr:state": "Ontario" }),
+    node(6, 43.49, -80.55, { amenity: "cafe" }), // no name
+  ], ONTARIO)
+  const brew = osmPlaces("brew", els)
+  assert.deepEqual(brew.map(p => p.name).sort(), ["Seven Shores", "Starbucks"])
   assert.equal(brew.find(p => p.name === "Starbucks").kind, "chain")
-  assert.deepEqual(osmPlaces("boba", els, SOCAL).map(p => p.name), ["Tiger Sugar"])
-  for (const p of brew) assert.match(p.id, /^osm_(node|way|relation)_\d+$/)
+  assert.deepEqual(osmPlaces("boba", els).map(p => p.name), ["Tiger Sugar"])
+  for (const p of brew) {
+    assert.match(p.id, /^osm_(node|way|relation)_\d+$/)
+    assert.deepEqual([p.country, p.state], ["CA", "ON"])
+  }
+})
+
+test("OpenStreetMap: an incomplete answer is an error, not a state with few cafés", () => {
+  const [region] = ONTARIO
+  assert.throws(() => regionFeatures({ elements: [boundary], remark: "runtime error: Query timed out in \"query\" at line 1" }, region), /timed out/)
+  assert.throws(() => regionFeatures({ elements: [] }, region), /no boundary for CA-ON/)
+  assert.deepEqual(regionFeatures({ elements: [boundary] }, region), [])
 })
 
 test("OpenStreetMap: a way's centre is its position, and the same café twice is kept once", () => {
-  const els = [
+  const els = located([
     { type: "way", id: 9, center: { lat: 33.6, lon: -117.7 }, tags: { name: "Bean Here Coffee", amenity: "cafe" } },
     node(10, 33.60001, -117.70001, { name: "Bean Here Coffee", amenity: "cafe" }),
     node(10, 33.60001, -117.70001, { name: "Bean Here Coffee", amenity: "cafe" }),
-  ]
-  assert.equal(osmPlaces("brew", els, SOCAL).length, 1)
-  const [way] = osmPlaces("brew", [els[0]], SOCAL)
+  ], CALIFORNIA)
+  assert.equal(osmPlaces("brew", els).length, 1)
+  const [way] = osmPlaces("brew", [els[0]])
   assert.deepEqual([way.id, way.lat, way.lng], ["osm_way_9", 33.6, -117.7])
 })
 
@@ -83,7 +87,7 @@ test("Overture boba: a boba name counts whatever the category; a plain juice bar
     ovm(7, "Boba Time", "cafe", { country: "MX" }),
     ovm(8, "Sharetea", "cafe", { operating_status: "permanently_closed" }),
   ]
-  const names = overturePlaces("boba", all, SOCAL).map(p => p.name).sort()
+  const names = overturePlaces("boba", all, CALIFORNIA).map(p => p.name).sort()
   assert.deepEqual(names, ["Happy Lemon", "Kung Fu Tea", "Mystery Drinks", "Tiger Sugar"])
 })
 
@@ -97,17 +101,43 @@ test("Overture coffee: café categories only, with a coffee word or a chain, and
     ovm(6, "Neighbourhood Spot", "coffee_shop", { confidence: 0.97 }),
     ovm(7, "Neighbourhood Place", "coffee_shop", { confidence: 0.8 }),
   ]
-  const names = overturePlaces("brew", all, SOCAL).map(p => p.name).sort()
+  const names = overturePlaces("brew", all, CALIFORNIA).map(p => p.name).sort()
   assert.deepEqual(names, ["Neighbourhood Spot", "Portola Coffee", "Starbucks"])
 })
 
 test("Overture rows are shaped for import_places() and the city is tidied", () => {
-  const [p] = overturePlaces("brew", [ovm(1, "Portola Coffee", "coffee_shop")], SOCAL)
+  const [p] = overturePlaces("brew", [ovm(1, "Portola Coffee", "coffee_shop")], CALIFORNIA)
   const row = asRow(p)
-  assert.equal(row.length, 9)
+  assert.equal(row.length, 10)
+  assert.equal(row[9], "US")
   assert.match(row[0], /^ovm_[0-9a-f-]{8,64}$/)
   assert.equal(row[3], "Irvine")
   assert.ok(["specialty", "chain", "casual"].includes(row[7]))
+})
+
+test("Overture: only the states asked for; a listing with no state needs the whole country", () => {
+  const all = [
+    ovm(1, "Pilot Coffee", "coffee_shop", { country: "CA", state: "ON" }),
+    ovm(2, "Elysian Coffee", "coffee_shop", { country: "CA", state: "BC" }),
+    ovm(3, "Nowhere Coffee", "coffee_shop", { country: "CA", state: null }),
+    ovm(4, "Portola Coffee", "coffee_shop"),
+    ovm(5, "Lost Coffee", "coffee_shop", { country: null, state: "ON" }),
+  ]
+  const names = regions => overturePlaces("brew", all, regions).map(p => p.name).sort()
+  assert.deepEqual(names(ONTARIO), ["Pilot Coffee"])
+  assert.deepEqual(names(parseRegion("CA")), ["Elysian Coffee", "Nowhere Coffee", "Pilot Coffee"])
+  assert.deepEqual(names(CALIFORNIA), ["Portola Coffee"]) // California, not Canada
+})
+
+test("Quebec's coffee words count: torréfacteur and brûlerie", () => {
+  const quebec = { country: "CA", state: "QC" }
+  const all = [ovm(1, "Torréfaction Saint-Laurent", "cafe", quebec), ovm(2, "Brûlerie du Quai", "cafe", quebec), ovm(3, "Chez Marcel", "cafe", quebec)]
+  const found = overturePlaces("brew", all, parseRegion("CA-QC"))
+  assert.deepEqual(found.map(p => [p.name, p.kind]).sort(), [["Brûlerie du Quai", "specialty"], ["Torréfaction Saint-Laurent", "specialty"]])
+})
+
+test("cells are counted the way the app looks them up", () => {
+  assert.deepEqual(cellCounts([{ lat: 33.6846, lng: -117.8265 }, { lat: 33.6847, lng: -117.8266 }, { lat: 43.46, lng: -80.53 }]), { "1684:-5892": 2, "2173:-4027": 1 })
 })
 
 test("dedupe keeps the first of the same name within 60 m, and both when further apart", () => {

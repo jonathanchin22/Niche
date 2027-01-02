@@ -116,6 +116,9 @@ Production is up to date through `013` (applied September 2026). Recent ones:
   keep their page and reviews. Either the map data says so (`sync_listed_closed()`, run by the
   monthly import) or people do (`say_place_closed()`: two people, or one in `place_checkers`).
 - `017_place_saves.sql`: "want to try" for places, private to you.
+- `019_places_by_country.sql`: every place's real country (they were all saved as `US`), and the
+  import by state, province and country (replaces `mark_region_seeded()` and
+  `import_overture_places()`).
 
 ### Place catalog and classification
 
@@ -129,14 +132,14 @@ OpenFreeMap's vector tiles in each app's colours, loads the places on screen as 
 (`/api/places/bbox` → `places_in_bbox()`), and folds unreviewed places that would overlap into
 numbered groups; every pin and group is a button.
 
-Southern California (Los Angeles, Orange County, the Inland Empire and San Diego) is imported
-whole, from OpenStreetMap and [Overture Maps](https://overturemaps.org) (open data from Meta,
+The US and Canada can be imported whole, or a state or province at a time, from OpenStreetMap and [Overture Maps](https://overturemaps.org) (open data from Meta,
 Microsoft, Foursquare and others), by `.github/workflows/import-places.yml`: monthly, or by hand
-with a region and "dry run". `scripts/overture/export.py` pulls Overture's coffee and bubble tea
+with a region (`US`, `CA`, `CA-ON`…) and "dry run". `scripts/overture/export.py` pulls Overture's coffee and bubble tea
 places (bubble tea by name too, whatever the category), `scripts/places/import.mjs` fetches
-OpenStreetMap tile by tile, classifies both with the app's own rules, sends them to
-`import_places()` (OpenStreetMap first; a café both list is kept once) and marks the region's
-cells seeded, so the apps stop asking Overpass there. It needs the repo secrets `SUPABASE_URL`
+OpenStreetMap one state or province at a time, classifies both with the app's own rules, sends them to
+`import_places()` (OpenStreetMap first; a café both list is kept once) and marks the cells with cafés in them
+seeded, so the apps stop asking Overpass there. A place typed in by name is never matched to a
+listing by name alone; once a person says which it is, `locate_typed_place()` moves its reviews over. It needs the repo secrets `SUPABASE_URL`
 and `SUPABASE_SERVICE_ROLE_KEY` and skips without them.
 
 `scripts/classify-places.mjs` refines those rules with Claude: relevance, kind, descriptors. It
