@@ -10,7 +10,7 @@ test("boba: open the map, save a shop, and find it on your list", async ({ page,
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
   await page.getByLabel("search shops or a city").fill("pearl street")
-  await page.getByRole("button", { name: /^Pearl Street Tea/ }).click()
+  await page.getByRole("region", { name: "Search results" }).getByRole("button", { name: /^Pearl Street Tea/ }).click()
   const card = page.getByRole("article", { name: "Pearl Street Tea" })
   await card.getByRole("button", { name: "want to try" }).click()
   await expect(card.getByRole("button", { name: "on your list" })).toBeVisible()
@@ -25,7 +25,8 @@ test("boba: log a drink with sugar, ice and a topping", async ({ page, context }
   await page.getByRole("button", { name: "loved it" }).click()
   await page.getByRole("button", { name: "50%" }).click()
   await page.getByRole("button", { name: "less ice" }).click()
-  await page.getByRole("button", { name: "pudding" }).click()
+  await page.getByRole("button", { name: "show common toppings" }).click() // this shop has a menu of its own
+  await page.getByRole("button", { name: "pudding", exact: true }).click()
   await page.getByRole("button", { name: "log this boba" }).click()
   await expect(page.getByText("Your first sip. Here’s to many more.")).toBeVisible()
   await expect(page.getByLabel("Their order")).toContainText("50% sugar")

@@ -129,7 +129,7 @@ export function CupTile({ review, height = "100%", chip = true, label }: {
   return (
     <Link
       href={`/review/${review.id}`}
-      aria-label={label ?? `${name}, ${formatScore(review.score)}`}
+      aria-label={label ?? (photo ? `${name}, ${formatScore(review.score)}` : undefined)}
       style={{
         position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
         height, overflow: "hidden", borderRadius: 2, padding: photo ? 0 : 8, textAlign: "center",

@@ -36,6 +36,8 @@ main a[href]:not(.btn):active { opacity: .6; }
 /* Just logged */
 .logged { position: relative; display: flex; align-items: center; gap: 14px; margin: 16px 16px 0; padding: 14px 16px; overflow: hidden; background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 20px; animation: feel-rise .4s .1s cubic-bezier(.2, .9, .3, 1) backwards; }
 .logged i { flex: none; width: 13px; height: 13px; margin-right: -9px; border-radius: 50%; background: var(--c-ink); animation: feel-drop .5s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+/* brew drops beans, each with its crease. */
+.logged-beans i { width: 15px; height: 11px; margin-right: -8px; rotate: -32deg; background: linear-gradient(8deg, var(--c-ink) 44%, var(--c-paper) 45% 54%, var(--c-ink) 55%); }
 .logged i:nth-child(1) { animation-delay: .3s; }
 .logged i:nth-child(2) { animation-delay: .4s; }
 .logged i:nth-child(3) { animation-delay: .5s; margin-right: 0; }

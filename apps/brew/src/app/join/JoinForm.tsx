@@ -36,9 +36,9 @@ export default function JoinForm({ next }: { next: string }) {
   const fromApp = user?.app_memberships?.map(m => m.app_id).find(a => a !== "brew")
 
   return (
-    <div style={{ minHeight: "100svh", maxWidth: 430, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "40px 24px", textAlign: "center" }}>
+    <main className="page-in" style={{ minHeight: "100svh", maxWidth: 430, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: "40px 24px", textAlign: "center" }}>
       <SteamingCup size={130} animated={!user} />
-      <span className="t-display" style={{ fontStyle: "italic", fontSize: 64, lineHeight: 0.85 }}>brew.</span>
+      <h1 style={{ fontWeight: 400 }}><span className="t-display" style={{ fontStyle: "italic", fontSize: 64, lineHeight: 0.85 }}>brew.</span></h1>
       <p className="t-hand" style={{ fontSize: 22, color: "var(--c-mid)" }}>every cup, remembered</p>
 
       {user && (
@@ -57,6 +57,6 @@ export default function JoinForm({ next }: { next: string }) {
           {error && <p role="alert" className="t-meta">{error}</p>}
         </div>
       )}
-    </div>
+    </main>
   )
 }
