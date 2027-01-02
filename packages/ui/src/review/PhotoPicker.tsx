@@ -33,7 +33,7 @@ export default function PhotoPicker({ id, photos, onChange, size = 96, empty, di
           onChange={e => { pick(e.target.files); e.target.value = "" }} />
       )}
       {photos.length === 0 && empty ? <label htmlFor={id} style={{ display: "block", cursor: "pointer" }}>{empty}</label> : (
-        <ul aria-label="Your photos" style={{ display: "flex", gap: 10, overflowX: "auto", margin: 0, padding: "8px 8px 2px 0", listStyle: "none" }}>
+        <ul aria-label="Your photos" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: 0, padding: "8px 8px 2px 0", listStyle: "none" }}>
           {photos.map((p, i) => (
             <li key={p.url} className={p.file ? "rise" : undefined} style={{ position: "relative", flex: "none" }}>
               <button type="button" disabled={disabled || i === 0} onClick={() => onChange(makeCover(photos, i))} aria-label={i === 0 ? "Cover photo" : `Make photo ${i + 1} the cover`}
