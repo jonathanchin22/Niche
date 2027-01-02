@@ -12,10 +12,12 @@ export interface NamedPin {
   h: number
   /** Lower goes first; 0 is the selected place, whose name always shows. */
   rank: number
+  /** With no clear side, its name may go over minor marks: a rated place matters more than an unrated dot. */
+  overMinor?: boolean
 }
 
 export interface Box { left: number; right: number; top: number; bottom: number }
-export interface Obstacle { x: number; y: number; r: number }
+export interface Obstacle { x: number; y: number; r: number; minor?: boolean }
 
 const SIDES: Side[] = ["below", "right", "left", "above"]
 const GAP = 3
@@ -42,14 +44,17 @@ const overlaps = (a: Box, b: Box, room: { x: number; y: number }) => a.left < b.
 export function placeNames(pins: readonly NamedPin[], obstacles: readonly Obstacle[], screen: { width: number; height: number; coveredAbove?: number; coveredBelow?: number }): Map<string, Side> {
   const placed = new Map<string, Side>()
   const names: Box[] = []
-  const marks: Box[] = obstacles.map(o => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r }))
+  const boxOf = (o: Obstacle): Box => ({ left: o.x - o.r, right: o.x + o.r, top: o.y - o.r, bottom: o.y + o.r })
+  const marks = obstacles.map(boxOf)
+  const major = obstacles.filter(o => !o.minor).map(boxOf)
   const onScreen = (b: Box) => b.left >= 2 && b.right <= screen.width - 2 && b.top >= 2 + (screen.coveredAbove ?? 0) && b.bottom <= screen.height - 2 - (screen.coveredBelow ?? 0)
   for (const p of [...pins].sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : 1))) {
     if (p.x < -p.r || p.y < -p.r || p.x > screen.width + p.r || p.y > screen.height + p.r) continue
-    const side = SIDES.find(s => {
+    const clearOf = (these: readonly Box[]) => SIDES.find(s => {
       const box = nameBox(p, s)
-      return onScreen(box) && !names.some(n => overlaps(box, n, AIR)) && !marks.some(m => overlaps(box, m, SNUG))
-    }) ?? (p.rank === 0 ? "below" : null)
+      return onScreen(box) && !names.some(n => overlaps(box, n, AIR)) && !these.some(m => overlaps(box, m, SNUG))
+    })
+    const side = clearOf(marks) ?? (p.overMinor ? clearOf(major) : undefined) ?? (p.rank === 0 ? "below" : null)
     if (!side) continue
     placed.set(p.id, side)
     names.push(nameBox(p, side))
