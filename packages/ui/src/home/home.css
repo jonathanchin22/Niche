@@ -41,6 +41,8 @@
 .mh-hello .btn { margin-left: auto; flex: none; }
 .mh-head { display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; background: none; border: 0; }
 .mh-big { margin-left: auto; font-size: 42px; color: var(--mh-go); }
+.mh-picked { padding: 0 4px; font-size: 14px; line-height: 1.35; color: var(--c-mid); }
+.mh-picked b { color: var(--mh-go); font-weight: 600; margin-right: 4px; }
 .mh-words { font-size: 24px; line-height: 1.1; padding: 0 4px; }
 .mh-words:empty { display: none; }
 .mh-cup { flex: none; line-height: 0; }

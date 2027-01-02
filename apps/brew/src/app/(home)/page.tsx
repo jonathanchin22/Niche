@@ -1,10 +1,8 @@
 import { getServerSession } from "@niche/auth/server"
-import { getHomeMarks, type HomeMarks } from "@niche/database"
+import { getHomeMarks, NO_MARKS } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import HomeMap from "@/components/home/HomeMap"
 import { APP_ID } from "@/lib/brew"
-
-const NO_MARKS: HomeMarks = { words: {}, friendPlaceIds: [], savedPlaceIds: [] }
 
 /** Home is the map, signed in or not. People's words and names are only for people who've joined. */
 export default async function HomePage() {

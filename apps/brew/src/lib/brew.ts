@@ -5,6 +5,18 @@ export const APP_ID = "brew" as const
 
 /** Home-brew logs share one place row per app (see ReviewForm). */
 export const HOME_PLACE_ID = "brew_home"
+export const HOME_PLACE = { name: "Brewed at home", address: "", city: "home", state: "home", country: "", lat: 0, lng: 0, google_place_id: HOME_PLACE_ID }
+
+// Drink types we recognise in the name, used for category (and the no-photo doodle).
+const CATEGORIES = [
+  "flat white", "pour over", "cold brew", "cortado", "cappuccino", "latte", "espresso",
+  "americano", "macchiato", "mocha", "aeropress", "filter", "matcha", "gibraltar",
+] as const
+
+export function inferCategory(drink: string) {
+  const text = drink.toLowerCase()
+  return CATEGORIES.find(c => text.includes(c)) ?? null
+}
 
 export function isHomePlace(place: { google_place_id?: string | null } | null | undefined) {
   return place?.google_place_id === HOME_PLACE_ID
