@@ -4,7 +4,13 @@
 /* A rated place: a pearl as big as its score. */
 .pm-score { position: relative; z-index: 1; flex: none; width: calc(var(--pm-r) * 2); height: calc(var(--pm-r) * 2); padding: 0 0 1px; border: 2px solid var(--pm-halo); border-radius: 50%; cursor: pointer; font: italic 400 calc(var(--pm-r) * .92)/1 var(--pm-font); box-shadow: 0 2px 8px rgba(0, 0, 0, .28); transition: transform .15s, background .15s, width .2s, height .2s, font-size .2s; }
 .pm-score::after { content: ""; position: absolute; top: 9%; left: 20%; width: 24%; height: 14%; border-radius: 50%; background: #fff; opacity: .5; transform: rotate(-28deg); }
-.pm-score.pm-tucked { width: 26px; height: 26px; font-size: 13px; }
+/* Neighbours roll aside for each other; `translate` adds to MapLibre's own transform. */
+.maplibregl-marker:has(> .pm-score) { transition: translate .2s ease-out, opacity .2s; }
+.pm-folded { visibility: hidden; }
+.pm-folded .pm-name { visibility: hidden; }
+/* How many more are behind this one. The button is bigger than it looks, for fingers. */
+.pm-more { position: absolute; z-index: 2; top: 50%; left: 50%; width: 40px; height: 36px; margin: -18px -20px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.pm-more span { min-width: 22px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pm-halo); font: 700 12px/20px var(--font-ui, system-ui); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 /* The best on screen send out rings. */
 .pm-glow::before, .pm-glow::after { content: ""; position: absolute; top: 50%; left: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: currentColor; opacity: 0; pointer-events: none; animation: pm-glow 2.8s ease-out infinite; }
 .pm-glow::after { animation-delay: 1.4s; }
@@ -34,4 +40,4 @@
 @keyframes pm-ring { from { transform: scale(.2); opacity: .5; } to { transform: scale(1); opacity: 0; } }
 @keyframes pm-pop { from { transform: scale(.4); opacity: 0; } }
 @keyframes pm-hush { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pm-landing > button, .pm-landing::before, .pm-bubble > div, .pm-you::before, .pm-glow::before, .pm-glow::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pm-landing > button, .pm-landing::before, .pm-bubble > div, .pm-you::before, .pm-glow::before, .pm-glow::after { animation: none; } .maplibregl-marker:has(> .pm-score) { transition: none; } }
