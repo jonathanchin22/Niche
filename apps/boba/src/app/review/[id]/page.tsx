@@ -5,7 +5,7 @@ import { firstProgress, getFirstLog, getFirstReviewCount, getRankPosition, getRe
 import AppShell from "@/components/ui/AppShell"
 import { DrinkDoodle } from "@/components/ui/Doodles"
 import { Avatar, Score } from "@/components/ui/Primitives"
-import { APP_ID, isHomePlace, placeLabel, tasteChips, timeAgo, type Cup, type CupComment } from "@/lib/boba"
+import { APP_ID, placeLabel, tasteChips, timeAgo, type Cup, type CupComment } from "@/lib/boba"
 import BackButton from "@/components/ui/BackButton"
 import ReviewInteractions from "./ReviewInteractions"
 
@@ -19,10 +19,9 @@ export default async function ReviewPage({ params }: { params: { id: string } })
   const photo = r.image_urls?.[0]
   const name = r.item_name ?? r.category ?? "a boba"
   const isOwn = r.user_id === user.id
-  const atPlace = !!r.place && !isHomePlace(r.place)
   const [rank, firstLog] = await Promise.all([
     getRankPosition(supabase, { review_id: r.id, user_id: r.user_id, app_id: APP_ID }).catch(() => null),
-    atPlace ? getFirstLog(supabase, r.place!.id).catch(() => null) : Promise.resolve(null),
+    r.place ? getFirstLog(supabase, r.place.id).catch(() => null) : Promise.resolve(null),
   ])
   // This drink was the first one logged at its shop.
   const wasFirst = !!firstLog && firstLog.created_at === r.created_at && firstLog.username === r.user?.username
@@ -53,12 +52,10 @@ export default async function ReviewPage({ params }: { params: { id: string } })
           <h1 className="t-display" style={{ fontSize: 50 }}>{name}</h1>
           <Score value={r.score} size={44} />
         </div>
-        {r.place && !isHomePlace(r.place) ? (
+        {r.place && (
           <Link href={`/place/${r.place.id}`} className="t-meta" style={{ fontSize: 14, display: "inline-flex", gap: 8, alignItems: "center" }}>
             {placeLabel(r.place)} <span aria-hidden="true">›</span>
           </Link>
-        ) : (
-          <span className="t-meta" style={{ fontSize: 14 }}>made at home</span>
         )}
         {chips.length > 0 && (
           <div aria-label="Their order" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

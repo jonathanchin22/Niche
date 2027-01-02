@@ -247,7 +247,7 @@ export default function MapHome<P extends HomePlace, F>(props: MapHomeProps<P, F
         <PlacesMap
           key={`${here.lat},${here.lng}`}
           center={here} pins={pins} theme={theme} label={`Map of ${copy.place[1]} near you`} noun={copy.place}
-          height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={14.6}
+          height="100%" bare showMe={located} zoom={START_ZOOM} camera={restored} labelZoom={11}
           coveredBelow={selected ? CARD_PX + MENU_PX : MENU_PX}
           intro={openZoom} onIntroEnd={arrived} onUnavailable={unavailable}
           onCameraChange={setCamera} selectedId={selectedId} onSelect={select}

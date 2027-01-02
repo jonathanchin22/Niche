@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { Map as MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import "./places-map.css"
-import { centroid, clusterPoints, crowdedScores } from "./cluster"
+import { centroid, clusterPoints, crowdedScores, scoreRadius } from "./cluster"
 import { INTRO_MS, introEase, planIntro } from "./intro"
+import { placeNames, type NamedPin, type Obstacle } from "./names"
 import { buildMapStyle } from "./style"
 import type { MapTheme } from "./theme"
 
@@ -69,24 +70,33 @@ type MapLibre = Awaited<ReturnType<typeof loadMapLibre>>
 const LABEL_MIN_ZOOM = 12
 /** Unreviewed places closer than this on screen are shown as one group. */
 const CLUSTER_RADIUS_PX = 30
-/** The apps' own marks are smaller than the rings, so they can sit closer. */
-const MARK_CLUSTER_RADIUS_PX = 19
+/** The apps' own marks may just touch before they fold into a group. */
+const MARK_CLUSTER_RADIUS_PX = 24
+/** A score that had to make room for a better one. */
+const TUCKED_RADIUS_PX = 13
+const MARK_RADIUS_PX = 11
+/** The best places on screen send out rings: this good, and at most this many. */
+const GLOW_FROM = 8
+const GLOW_MAX = 5
 /** From here in, every place is shown on its own (some share a building). */
 const CLUSTER_MAX_ZOOM = 17
 
 type Entry =
   | { kind: "pin"; sig: string; marker: Marker; button: HTMLButtonElement; label: HTMLSpanElement; reviewed: boolean }
-  | { kind: "group"; sig: string; marker: Marker; button: HTMLButtonElement }
+  | { kind: "group"; sig: string; marker: Marker; button: HTMLButtonElement; label: HTMLSpanElement; at: { lat: number; lng: number }; r: number }
 
 const pinSig = (p: MapPin) => `${p.name}|${p.score ?? ""}|${p.lat}|${p.lng}|${p.quiet ? "q" : ""}`
 
 const MARKS = {
   ring: "",
-  pearl: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><circle cx="5.8" cy="5.6" r="1.7" fill="#fff" opacity=".7"/></svg>',
-  bean: '<svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><g transform="rotate(-34 9 8)"><ellipse cx="9" cy="8" rx="8" ry="5.8" fill="currentColor"/><path d="M1.6 8.6 Q5.5 10.4 9 8 T16.4 7.4" fill="none" stroke="var(--pm-halo)" stroke-width="1.5"/></g></svg>',
+  pearl: '<svg width="23" height="23" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><circle cx="5.8" cy="5.6" r="1.7" fill="#fff" opacity=".7"/></svg>',
+  bean: '<svg width="27" height="24" viewBox="0 0 18 16" aria-hidden="true"><g transform="rotate(-34 9 8)"><ellipse cx="9" cy="8" rx="8" ry="5.8" fill="currentColor"/><path d="M1.6 8.6 Q5.5 10.4 9 8 T16.4 7.4" fill="none" stroke="var(--pm-halo)" stroke-width="1.5"/></g></svg>',
 } as const
 
-const pick = ({ x, y }: { x: number; y: number }) => ({ x, y })
+function pixel(map: MapLibreMap, at: { lat: number; lng: number }) {
+  const { x, y } = map.project([at.lng, at.lat])
+  return { x, y }
+}
 
 /** A few words beside a place as it lands. */
 function bubbleElement(pin: MapPin) {
@@ -103,6 +113,16 @@ function bubbleElement(pin: MapPin) {
   return el
 }
 
+/** A name beside a pin. Hidden until placeNames finds it room. */
+function nameElement(name: string, theme: MapTheme, rated: boolean) {
+  const label = document.createElement("span")
+  label.className = rated ? "pm-name pm-name-rated" : "pm-name"
+  label.textContent = name.length > 24 ? `${name.slice(0, 23).trim()}…` : name
+  label.style.color = theme.name ?? theme.label
+  label.style.setProperty("--pm-halo", theme.halo)
+  return label
+}
+
 function pinElement(pin: MapPin, theme: MapTheme) {
   // MapLibre positions the marker element itself (position: absolute plus a
   // transform); don't override its position, or pins drift off their spot as
@@ -115,16 +135,20 @@ function pinElement(pin: MapPin, theme: MapTheme) {
   if (pin.score != null) {
     button.textContent = theme.scoreFont && pin.score >= 9.95 ? "10" : pin.score.toFixed(1)
     if (theme.scoreFont) button.className = "pm-score"
-    Object.assign(button.style, theme.scoreFont
-      ? {
-          padding: "1px 11px 2px", borderRadius: "999px", border: `2px solid ${theme.pinText}`, cursor: "pointer",
-          background: theme.pin, color: theme.pinText, font: `italic 400 20px/1.35 ${theme.scoreFont}`, transition: "transform .15s, background .15s",
-        }
-      : {
-          padding: "3px 7px", borderRadius: "999px", border: "none", cursor: "pointer",
-          background: theme.pin, color: theme.pinText, font: "600 12px var(--font-mono, monospace)",
-          boxShadow: "0 1px 3px rgba(0,0,0,.22)", transition: "transform .15s",
-        })
+    if (theme.scoreFont) {
+      button.style.setProperty("--pm-r", `${scoreRadius(pin.score)}px`)
+      button.style.setProperty("--pm-font", theme.scoreFont)
+      button.style.setProperty("--pm-halo", theme.halo)
+      button.style.color = theme.pinText
+      button.style.background = theme.pin
+      wrap.style.color = theme.pinActive ?? theme.pin
+    } else {
+      Object.assign(button.style, {
+        padding: "3px 7px", borderRadius: "999px", border: "none", cursor: "pointer",
+        background: theme.pin, color: theme.pinText, font: "600 12px var(--font-mono, monospace)",
+        boxShadow: "0 1px 3px rgba(0,0,0,.22)", transition: "transform .15s",
+      })
+    }
   } else if (theme.mark && theme.mark !== "ring") {
     button.className = pin.quiet ? "pm-mark pm-quiet" : "pm-mark"
     button.style.color = pin.quiet ? theme.dot : theme.pin
@@ -136,23 +160,19 @@ function pinElement(pin: MapPin, theme: MapTheme) {
       background: theme.halo, border: `2px solid ${theme.dot}`, transition: "transform .15s",
     })
   }
-  const label = document.createElement("span")
-  label.textContent = pin.name.length > 22 ? `${pin.name.slice(0, 21)}…` : pin.name
-  Object.assign(label.style, {
-    position: "absolute", top: "calc(100% + 2px)", left: "50%", transform: "translateX(-50%)",
-    whiteSpace: "nowrap", pointerEvents: "none", font: "600 11px/1.2 var(--font-sans, system-ui)",
-    color: theme.label, textShadow: `0 0 3px ${theme.halo}, 0 0 3px ${theme.halo}, 0 0 2px ${theme.halo}`,
-  })
+  const label = nameElement(pin.name, theme, pin.score != null)
   wrap.append(button, label)
   return { wrap, button, label }
 }
+
+const groupRadius = (count: number) => (count < 10 ? 15 : count < 100 ? 17 : 19)
 
 function groupElement(count: number, noun: [string, string], theme: MapTheme) {
   const button = document.createElement("button")
   button.type = "button"
   button.setAttribute("aria-label", `${count} ${count === 1 ? noun[0] : noun[1]} here, zoom in`)
   button.textContent = String(count)
-  const size = count < 10 ? 26 : count < 100 ? 30 : 34
+  const size = groupRadius(count) * 2
   if (theme.mark && theme.mark !== "ring") {
     button.className = "pm-group"
     Object.assign(button.style, { width: `${size}px`, height: `${size}px`, background: theme.halo, color: theme.pin })
@@ -194,53 +214,75 @@ export default function PlacesMap({
   selectedRef.current = selectedId
   // Opened fresh (no saved camera): frame you and the closest places once.
   const framed = useRef(!!camera)
+  const youAt = useRef<{ lat: number; lng: number } | null>(null)
+  youAt.current = showMe ? { lat: center.lat, lng: center.lng } : null
+  const arrangedAt = useRef(0)
   const style = useMemo(() => buildMapStyle(theme), [theme])
 
-  /** Shrinks score pins that would cover a better one. Runs as the map moves, so it only reads positions. */
-  const tuckScores = () => {
-    const map = mapRef.current
-    if (!map || !latest.current.theme.scoreFont) return
-    const byId = new Map(latest.current.pins.map(p => [p.id, p]))
-    const scored = [...entries.current].flatMap(([id, m]) => {
-      const pin = byId.get(id)
-      if (m.kind !== "pin" || pin?.score == null || m.marker.getElement().classList.contains("pm-waiting")) return []
-      return [{ id, score: pin.score, ...pick(map.project([pin.lng, pin.lat])) }]
-    })
-    const crowded = crowdedScores(scored, selectedRef.current ?? null)
-    for (const { id } of scored) {
-      const m = entries.current.get(id)
-      if (m?.kind !== "pin") continue
-      m.button.classList.toggle("pm-tucked", crowded.has(id))
-      m.marker.getElement().classList.toggle("pm-under", crowded.has(id))
-    }
-  }
-
-  /** Names that would overlap a more important one are hidden. */
-  const placeLabels = () => {
+  /**
+   * Fits scores and names to the space on screen: crowded scores shrink, the
+   * best places glow, and names go wherever they fit. Reads positions from the
+   * map, not the page, so it's cheap enough to run while you zoom.
+   */
+  const arrange = () => {
     const map = mapRef.current
     if (!map) return
-    tuckScores()
-    const z = map.getZoom()
-    const pinsShown = [...entries.current.entries()].filter((e): e is [string, Extract<Entry, { kind: "pin" }>] => e[1].kind === "pin")
-    for (const [id, m] of pinsShown) {
-      const selected = id === selectedRef.current
-      m.label.style.fontSize = selected ? "12px" : "11px"
-      m.button.style.transform = selected ? "scale(1.35)" : ""
-      if (m.reviewed) m.button.style.background = selected ? latest.current.theme.pinActive ?? latest.current.theme.pin : latest.current.theme.pin
-      m.marker.getElement().style.zIndex = selected ? "3" : m.reviewed ? "2" : "1"
-      m.label.style.display = selected || (z >= latest.current.labelZoom && !opening.current) ? "" : "none"
+    const { pins: all, theme: t, labelZoom: namesFrom } = latest.current
+    const chosen = selectedRef.current ?? null
+    const byId = new Map(all.map(p => [p.id, p]))
+    const big = !!t.scoreFont
+    const shown = [...entries.current].flatMap(([id, m]) => {
+      const pin = byId.get(id)
+      if (m.kind !== "pin" || !pin || m.marker.getElement().classList.contains("pm-waiting")) return []
+      return [{ id, m, pin, ...pixel(map, pin) }]
+    })
+    const scores = shown.flatMap(({ id, pin, x, y }) => (pin.score == null ? [] : [{ id, x, y, score: pin.score, r: big ? scoreRadius(pin.score) : 14 }]))
+    const crowded = big ? crowdedScores(scores, chosen) : new Set<string>()
+    const { clientWidth: width, clientHeight: height } = map.getContainer()
+    const glowing = new Set(big
+      ? scores.filter(p => p.score >= GLOW_FROM && !crowded.has(p.id) && p.x > 0 && p.y > 0 && p.x < width && p.y < height)
+          .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, GLOW_MAX).map(p => p.id)
+      : [])
+
+    const named: NamedPin[] = []
+    const obstacles: Obstacle[] = []
+    if (youAt.current) obstacles.push({ ...pixel(map, youAt.current), r: 11 })
+    const zoomNow = map.getZoom()
+    for (const { id, m, pin, x, y } of shown) {
+      const selected = id === chosen
+      const rated = pin.score != null
+      const el = m.marker.getElement()
+      if (rated && big) {
+        m.button.classList.toggle("pm-tucked", crowded.has(id))
+        m.button.style.background = selected ? t.pinActive ?? t.pin : t.pin
+        el.classList.toggle("pm-glow", glowing.has(id))
+      }
+      m.button.style.transform = selected ? (rated && big ? "scale(1.12)" : "scale(1.35)") : ""
+      // Best on top; crowded ones underneath.
+      el.style.zIndex = selected ? "4" : rated ? (crowded.has(id) ? "1" : "3") : "2"
+      const r = rated ? (crowded.has(id) ? TUCKED_RADIUS_PX : big ? scoreRadius(pin.score!) : 14) : pin.quiet ? 5 : big ? MARK_RADIUS_PX : 8
+      m.label.style.setProperty("--pm-off", `${r}px`)
+      obstacles.push({ x, y, r })
+      if (!opening.current && (selected || rated || zoomNow >= namesFrom)) {
+        named.push({ id, x, y, r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
+      }
     }
-    // The selected place first, then reviewed places, then the rest. Pins and
-    // groups are obstacles too: a name shouldn't sit under another marker.
-    const rank = (id: string, reviewed: boolean) => (id === selectedRef.current ? 0 : reviewed ? 1 : 2)
-    const kept: DOMRect[] = [...entries.current.values()].map(m => m.button.getBoundingClientRect())
-    for (const [id, m] of pinsShown.sort((a, b) => rank(a[0], a[1].reviewed) - rank(b[0], b[1].reviewed))) {
-      if (m.label.style.display === "none") continue
-      const r = m.label.getBoundingClientRect()
-      const hit = kept.some(k => r.left < k.right + 4 && r.right > k.left - 4 && r.top < k.bottom + 2 && r.bottom > k.top - 2)
-      if (hit && id !== selectedRef.current) m.label.style.display = "none"
-      else kept.push(r)
+    for (const [id, m] of entries.current) {
+      if (m.kind !== "group") continue
+      const { x, y } = pixel(map, m.at)
+      obstacles.push({ x, y, r: m.r })
+      if (!opening.current && zoomNow >= namesFrom) named.push({ id, x, y, r: m.r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: 25 })
     }
+    const sides = placeNames(named, obstacles, { width, height })
+    for (const [id, m] of entries.current) m.label.dataset.side = sides.get(id) ?? ""
+  }
+
+  /** While the map moves: at most every 120 ms. */
+  const arrangeSoon = () => {
+    const now = performance.now()
+    if (now - arrangedAt.current < 120) return
+    arrangedAt.current = now
+    arrange()
   }
 
   /** Work out which places are single pins and which are groups at this zoom, and update only what changed. */
@@ -253,8 +295,7 @@ export default function PlacesMap({
     const grouping = map.getZoom() < CLUSTER_MAX_ZOOM
     const { singles, clusters } = opening.current ? { singles: opening.current.ids, clusters: [] } : grouping
       ? clusterPoints(all.map(p => {
-          const { x, y } = map.project([p.lng, p.lat])
-          return { id: p.id, x, y, pinned: p.score != null || p.id === selectedRef.current }
+          return { id: p.id, ...pixel(map, p), pinned: p.score != null || p.id === selectedRef.current }
         }), t.mark && t.mark !== "ring" ? MARK_CLUSTER_RADIUS_PX : CLUSTER_RADIUS_PX)
       : { singles: all.map(p => p.id), clusters: [] }
 
@@ -281,7 +322,7 @@ export default function PlacesMap({
       const at = centroid(members)
       wanted.add(c.key)
       const existing = entries.current.get(c.key)
-      if (existing) { existing.marker.setLngLat([at.lng, at.lat]); continue }
+      if (existing) continue
       const button = groupElement(members.length, n, t)
       button.addEventListener("click", e => {
         e.stopPropagation()
@@ -289,13 +330,22 @@ export default function PlacesMap({
         for (const p of members) box.extend([p.lng, p.lat])
         map.fitBounds(box, { padding: 60, maxZoom: Math.max(map.getZoom() + 2, CLUSTER_MAX_ZOOM), duration: 400 })
       })
-      const marker = new lib.Marker({ element: button, anchor: "center" }).setLngLat([at.lng, at.lat]).addTo(map)
-      entries.current.set(c.key, { kind: "group", sig: c.key, marker, button })
+      const wrap = document.createElement("div")
+      Object.assign(wrap.style, { display: "flex", justifyContent: "center" })
+      // Loudest member first, so the name on a group is a place you'd look for.
+      const lead = members.find(p => !p.quiet) ?? members[0]!
+      const label = nameElement(lead.name, t, false)
+      label.append(` +${members.length - 1}`)
+      const r = groupRadius(members.length)
+      label.style.setProperty("--pm-off", `${r}px`)
+      wrap.append(button, label)
+      const marker = new lib.Marker({ element: wrap, anchor: "center" }).setLngLat([at.lng, at.lat]).addTo(map)
+      entries.current.set(c.key, { kind: "group", sig: c.key, marker, button, label, at, r })
     }
     for (const [key, m] of entries.current) {
       if (!wanted.has(key)) { m.marker.remove(); entries.current.delete(key) }
     }
-    placeLabels()
+    arrange()
   }
 
   // The map itself, created once.
@@ -338,7 +388,7 @@ export default function PlacesMap({
         })
       }
       map.on("moveend", settled)
-      map.on("move", tuckScores)
+      map.on("move", arrangeSoon)
       // Tapping empty map closes the preview.
       map.on("click", e => {
         if ((e.originalEvent.target as Element | null)?.closest?.(".maplibregl-marker")) return
@@ -430,7 +480,7 @@ export default function PlacesMap({
       el.classList.toggle("pm-below", !above)
       el.style.setProperty("--pm-shift", `${-shift}px`)
       if (theme.quoteFont) el.style.setProperty("--pm-quote", theme.quoteFont)
-      const marker = new lib.Marker({ element: el, anchor: above ? "bottom" : "top", offset: [shift, above ? -18 : 18] })
+      const marker = new lib.Marker({ element: el, anchor: above ? "bottom" : "top", offset: [shift, (above ? -1 : 1) * ((pin.score == null ? MARK_RADIUS_PX : scoreRadius(pin.score)) + 7)] })
         .setLngLat([pin.lng, pin.lat]).addTo(map)
       // No room next to one that's still talking: stay quiet.
       const box = el.getBoundingClientRect()

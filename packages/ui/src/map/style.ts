@@ -11,9 +11,11 @@ export const OPENFREEMAP_ATTRIBUTION =
   'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
 
 const REGULAR = ["Noto Sans Regular"]
+const BOLD = ["Noto Sans Bold"]
 const ITALIC = ["Noto Sans Italic"]
 
-const MAJOR = ["motorway", "trunk", "primary", "secondary", "tertiary"]
+const HIGHWAY = ["motorway", "trunk"]
+const MAJOR = ["primary", "secondary", "tertiary"]
 const MINOR = ["minor", "service"]
 
 /** Line width that doubles per zoom level, like the roads themselves. */
@@ -27,8 +29,9 @@ function classIn(classes: string[]): ExpressionSpecification {
 }
 
 /**
- * A quiet base map for finding cafés and tea shops: paper, water, parks,
- * roads and place names, in the app's own colours. No shop icons or road
+ * A quiet base map for finding cafés and tea shops, in the app's own colours.
+ * Homes, shopping streets, campuses, parks and water each have their own tint,
+ * and highways, borders and bold place names tell one part of town from another. No shop icons or road
  * shields; the app's own pins are the points of interest.
  */
 export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl = GLYPHS_URL } = {}): StyleSpecification {
@@ -42,8 +45,18 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
       { id: "background", type: "background", paint: { "background-color": theme.background } },
       {
         id: "landuse", type: "fill", source: "openmaptiles", "source-layer": "landuse",
-        filter: classIn(["residential", "suburb", "neighbourhood", "commercial", "retail", "industrial"]),
-        paint: { "fill-color": theme.landuse, "fill-opacity": 0.7 },
+        filter: classIn(["residential", "suburb", "neighbourhood", "industrial"]),
+        paint: { "fill-color": theme.landuse },
+      },
+      {
+        id: "town", type: "fill", source: "openmaptiles", "source-layer": "landuse",
+        filter: classIn(["commercial", "retail"]),
+        paint: { "fill-color": theme.town ?? theme.landuse },
+      },
+      {
+        id: "campus", type: "fill", source: "openmaptiles", "source-layer": "landuse",
+        filter: classIn(["university", "college", "school", "hospital"]),
+        paint: { "fill-color": theme.campus ?? theme.landuse },
       },
       {
         id: "landcover", type: "fill", source: "openmaptiles", "source-layer": "landcover",
@@ -95,30 +108,47 @@ export function buildMapStyle(theme: MapTheme, { tilesUrl = TILES_URL, glyphsUrl
         paint: { "line-color": theme.roadMajor, "line-width": width(1.5, [[8, 0.5], [12, 1.8], [18, 20]]) },
       },
       {
+        id: "highway-casing", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 7,
+        filter: ["all", classIn(HIGHWAY), notTunnel],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": theme.roadCasing, "line-width": width(1.5, [[7, 1.5], [12, 5], [18, 28]]) },
+      },
+      {
+        id: "highway", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 7,
+        filter: ["all", classIn(HIGHWAY), notTunnel],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": theme.highway ?? theme.roadMajor, "line-width": width(1.5, [[7, 1], [12, 3.2], [18, 23]]) },
+      },
+      {
+        id: "border", type: "line", source: "openmaptiles", "source-layer": "boundary", minzoom: 9,
+        filter: ["all", ["<=", ["get", "admin_level"], 8], ["!=", ["get", "maritime"], 1]],
+        paint: { "line-color": theme.border ?? theme.rail, "line-width": 1.4, "line-dasharray": [4, 3] },
+      },
+      {
         id: "water-name", type: "symbol", source: "openmaptiles", "source-layer": "water_name", minzoom: 11,
         layout: { "text-field": ["get", "name"], "text-font": ITALIC, "text-size": 12 },
         paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.5, "text-opacity": 0.8 },
       },
       {
-        id: "road-name", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name", minzoom: 14,
-        filter: classIn([...MAJOR, ...MINOR]),
+        id: "road-name", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name", minzoom: 14.5,
+        filter: classIn([...HIGHWAY, ...MAJOR, ...MINOR]),
         layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": REGULAR, "text-size": 11 },
         paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.5, "text-opacity": 0.85 },
       },
       {
-        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 12, maxzoom: 16,
+        id: "place-neighbourhood", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 11, maxzoom: 16,
         filter: classIn(["suburb", "neighbourhood", "quarter"]),
-        layout: { "text-field": ["get", "name"], "text-font": REGULAR, "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.08 },
-        paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.5, "text-opacity": 0.7 },
+        layout: { "text-field": ["get", "name"], "text-font": BOLD, "text-size": ["interpolate", ["linear"], ["zoom"], 11, 10.5, 15, 13], "text-transform": "uppercase", "text-letter-spacing": 0.1, "text-max-width": 8 },
+        paint: { "text-color": theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": 1.6 },
       },
       {
         id: "place-town", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 8, maxzoom: 14,
         filter: classIn(["city", "town", "village"]),
         layout: {
-          "text-field": ["get", "name"], "text-font": REGULAR,
-          "text-size": ["interpolate", ["linear"], ["zoom"], 8, 12, 13, 15],
+          "text-field": ["get", "name"], "text-font": BOLD,
+          "text-size": ["interpolate", ["linear"], ["zoom"], 8, 13, 13, 18],
         },
-        paint: { "text-color": theme.label, "text-halo-color": theme.halo, "text-halo-width": 2 },
+        paint: { "text-color": theme.placeName ?? theme.label, "text-halo-color": theme.halo, "text-halo-width": 2 },
       },
     ],
   }

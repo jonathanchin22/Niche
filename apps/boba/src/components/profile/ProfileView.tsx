@@ -5,7 +5,7 @@ import FirstBadgeRow from "@/components/badges/FirstBadgeRow"
 import BackButton from "@/components/ui/BackButton"
 import { SleepyPearl } from "@/components/ui/Doodles"
 import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
-import { APP_ID, formatScore, iceLabel, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/boba"
+import { APP_ID, formatScore, iceLabel, type Cup, type CupPlace, type Profile } from "@/lib/boba"
 import { shownToppings } from "@/lib/toppings"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
@@ -176,7 +176,7 @@ function RankedList({ reviews }: { reviews: Cup[] }) {
             <span className="t-score" style={{ fontSize: i < 3 ? 26 : 20, color: i < 3 ? "var(--c-jade)" : "var(--c-mid)" }}>{i + 1}</span>
             <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
               <span className="t-title" style={{ fontSize: 20 }}>{r.item_name ?? r.category ?? "a sip"}</span>
-              <span className="t-meta" style={{ fontSize: 12 }}>{isHomePlace(r.place) ? "made at home" : r.place?.name ?? ""}</span>
+              <span className="t-meta" style={{ fontSize: 12 }}>{r.place?.name ?? ""}</span>
             </span>
             <span className="t-score" style={{ fontSize: 20 }}>{formatScore(r.score)}</span>
           </Link>
@@ -201,18 +201,15 @@ function PlaceList({ reviews }: { reviews: Cup[] }) {
     <section style={{ padding: "0 24px" }}>
       {places.map(({ place, scores }) => {
         const avg = scores.reduce((a, b) => a + b, 0) / scores.length
-        const home = isHomePlace(place)
         const row = (
           <>
-            <span className="t-title" style={{ fontSize: 22, flexGrow: 1 }}>{home ? "made at home" : place.name}</span>
+            <span className="t-title" style={{ fontSize: 22, flexGrow: 1 }}>{place.name}</span>
             <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{scores.length} {scores.length === 1 ? "sip" : "sips"}</span>
             <span className="t-score" style={{ fontSize: 22, width: 40, textAlign: "right" }}>{formatScore(avg)}</span>
           </>
         )
         const style = { display: "flex", alignItems: "baseline", gap: 12, padding: "16px 0", borderBottom: "1px solid var(--c-rule)" } as const
-        return home
-          ? <div key={place.id} style={style}>{row}</div>
-          : <Link key={place.id} href={`/place/${place.id}`} style={style}>{row}</Link>
+        return <Link key={place.id} href={`/place/${place.id}`} style={style}>{row}</Link>
       })}
     </section>
   )

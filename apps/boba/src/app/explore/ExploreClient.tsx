@@ -11,7 +11,7 @@ import {
 import type { Place } from "@niche/shared-types"
 import { PageTitle, SearchField, SectionHeading } from "@/components/ui/Primitives"
 import { SleepyPearl } from "@/components/ui/Doodles"
-import { APP_ID, formatScore, isHomePlace } from "@/lib/boba"
+import { APP_ID, formatScore } from "@/lib/boba"
 import NearYou, { type NearStatus } from "./NearYou"
 import { readNearState, writeNearState } from "./nearState"
 
@@ -103,7 +103,7 @@ export default function ExploreClient({ places, firsts }: { places: LovedPlace[]
     const t = setTimeout(async () => {
       const found = await searchPlaces(createClient(), { app_id: APP_ID, query: q }).catch(() => [])
       if (ctrl.signal.aborted) return
-      setResults(found.filter(p => !isHomePlace(p)))
+      setResults(found)
       // Then cafés on the map that nobody has logged yet.
       if (q.length >= 3) {
         const onMap = await searchPlacesByName(q, here, { signal: ctrl.signal }).catch(() => [])

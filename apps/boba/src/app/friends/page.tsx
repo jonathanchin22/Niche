@@ -5,7 +5,7 @@ import AppShell from "@/components/ui/AppShell"
 import { Avatar, PageTitle, SectionHeading } from "@/components/ui/Primitives"
 import { Community, CoverStory, Feed } from "@/components/home/Cover"
 import FollowButton from "@/components/profile/FollowButton"
-import { APP_ID, isHomePlace, timeAgo } from "@/lib/boba"
+import { APP_ID, timeAgo } from "@/lib/boba"
 import PeopleSearch from "./PeopleSearch"
 
 function describe(item: ActivityItem) {
@@ -16,7 +16,7 @@ function describe(item: ActivityItem) {
     case "comment": return <>commented on your <em className="t-title" style={{ fontSize: 17, fontStyle: "italic" }}>{drink}</em></>
     case "follow": return <>started following you</>
     case "log": {
-      const where = item.review?.place && !isHomePlace(item.review.place) ? ` at ${item.review.place.name}` : " at home"
+      const where = item.review?.place ? ` at ${item.review.place.name}` : ""
       return <>logged <em className="t-title" style={{ fontSize: 17, fontStyle: "italic" }}>{drink}</em>{where}</>
     }
   }

@@ -10,7 +10,7 @@ import { MapHome, type HomeCopy } from "@niche/ui/home"
 import type { Bounds } from "@niche/ui/map"
 import { MAP_THEME } from "@/components/map/theme"
 import { BobaCup } from "@/components/ui/Doodles"
-import { APP_ID, isHomePlace } from "@/lib/boba"
+import { APP_ID } from "@/lib/boba"
 
 const COPY: HomeCopy = {
   question: "what’s good near you?",
@@ -44,7 +44,7 @@ async function find(query: string, from: LatLng | null, signal: AbortSignal) {
     searchPlaces(createClient(), { app_id: APP_ID, query }).catch(() => []),
     query.length >= 3 ? searchPlacesByName(query, from, { signal }).catch(() => []) : [],
   ])
-  const known = ours.filter(p => !isHomePlace(p)).map((p): CatalogPlace => {
+  const known = ours.map((p): CatalogPlace => {
     const at = { lat: Number(p.lat), lng: Number(p.lng) }
     return {
       id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", ...at,

@@ -37,6 +37,10 @@ test("home opens on the map, pulls back from you, and a café is two taps away",
     return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}:${((v * 400) / data.length).toFixed(1)}%`).join("  ")
   }, png))
 
+  // Arrived zoomed well out: the rated café's name, score and rings are already there.
+  await expect(map.locator(".pm-name-rated[data-side=below], .pm-name-rated[data-side=right], .pm-name-rated[data-side=left], .pm-name-rated[data-side=above]").filter({ hasText: "Sightglass" })).toBeVisible()
+  await expect(map.locator(".pm-glow").first()).toBeAttached()
+
   await map.getByRole("button", { name: /^Sightglass, / }).click()
   const card = page.getByRole("article", { name: "Sightglass" })
   await expect(card).toContainText("“floral, like tea”") // the note on its best-scored cup
