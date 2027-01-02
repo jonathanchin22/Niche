@@ -88,12 +88,11 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         // A typed name that wasn't picked from search is saved as-is (deduped by name).
         const chosen: PickedPlace = place && place.name === typedName
           ? place
-          : { name: typedName, address: "", city: "", state: "", lat: 0, lng: 0, google_place_id: null }
+          : { name: typedName, address: "", city: "", state: "", country: "", lat: 0, lng: 0, google_place_id: null }
 
         const saved = await upsertPlace(supabase, {
           app_id: APP_ID,
           ...chosen,
-          country: "US",
           foursquare_id: null,
           cover_image_url: null,
         })

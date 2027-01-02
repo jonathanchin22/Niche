@@ -9,7 +9,7 @@ import { useViewPlaces } from "./useViewPlaces"
 /** What was chosen: a café already on the map, or a spot for a new one. */
 export type MapChoice =
   | { kind: "place"; place: CatalogPlace }
-  | { kind: "spot"; name: string; lat: number; lng: number; address: string; city: string; state: string }
+  | { kind: "spot"; name: string; lat: number; lng: number; address: string; city: string; state: string; country: string }
 
 // Nowhere to start from (no location, nothing passed in): the whole country.
 const FALLBACK: MapCamera = { lat: 39.5, lng: -98.35, zoom: 3 }
@@ -104,7 +104,7 @@ export default function MapChooser({ name, start, pinOnly = false, onChoose, onC
     setStatus("busy")
     try {
       const where = await addressAt(centre.lat, centre.lng)
-      await onChoose({ kind: "spot", name: newName, lat: centre.lat, lng: centre.lng, address: where?.address ?? "", city: where?.city ?? "", state: where?.state ?? "" })
+      await onChoose({ kind: "spot", name: newName, lat: centre.lat, lng: centre.lng, address: where?.address ?? "", city: where?.city ?? "", state: where?.state ?? "", country: where?.country ?? "" })
     } finally {
       setStatus("idle")
     }

@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { importTs } from "../../../scripts/lib/import-ts.mjs"
 
 const { byScore } = await importTs(new URL("../src/ranking.ts", import.meta.url).pathname)
-const { parseBounds, parseLatLng, cellFor } = await importTs(new URL("../src/catalog.ts", import.meta.url).pathname)
+const { parseBounds, parseLatLng, cellFor, countryOf, overpassFailed, toImportRow } = await importTs(new URL("../src/catalog.ts", import.meta.url).pathname)
 
 test("a ranking is the scores, best first, newer first on a tie", () => {
   const cups = [
@@ -32,6 +32,20 @@ test("a point from the client: lat,lng within range", () => {
   for (const bad of [null, "", "33.68", "x,y", "91,0", "0,181"]) assert.equal(parseLatLng(bad), null, String(bad))
 })
 
-test("cells match mark_region_seeded()'s formula (migration 015)", () => {
+test("a cell is 0.02 degrees on a side", () => {
   assert.equal(cellFor({ lat: 33.6846, lng: -117.8265 }), "1684:-5892")
+})
+
+test("a seeded place is in the country Overpass says, or none, never an assumed one", () => {
+  const cafe = { type: "node", id: 1, lat: 43.2, lon: -79.27, tags: { name: "Balzac's", amenity: "cafe" } }
+  const canada = { type: "area", id: 3601428125, tags: { admin_level: "2", "ISO3166-1": "CA", name: "Canada" } }
+  assert.equal(countryOf([cafe, canada]), "CA")
+  assert.equal(countryOf([cafe]), "")
+  assert.equal(toImportRow("cafe", cafe, "CA").country, "CA")
+  assert.equal(toImportRow("cafe", canada, "CA"), null)
+})
+
+test("an Overpass answer cut short by a timeout counts as failed", () => {
+  assert.ok(overpassFailed({ remark: "runtime error: Query timed out" }))
+  assert.equal(overpassFailed({}), false)
 })

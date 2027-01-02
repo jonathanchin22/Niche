@@ -89,15 +89,14 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         // saved as-is (and matched by name next time).
         const typedName = cafe.trim()
         const chosen: PickedPlace = atHome
-          ? { name: "Brewed at home", address: "", city: "home", state: "home", lat: 0, lng: 0, google_place_id: HOME_PLACE_ID }
+          ? { name: "Brewed at home", address: "", city: "home", state: "home", country: "", lat: 0, lng: 0, google_place_id: HOME_PLACE_ID }
           : place && place.name === typedName
             ? place
-            : { name: typedName, address: "", city: "", state: "", lat: 0, lng: 0, google_place_id: null }
+            : { name: typedName, address: "", city: "", state: "", country: "", lat: 0, lng: 0, google_place_id: null }
 
         const saved = await upsertPlace(supabase, {
           app_id: APP_ID,
           ...chosen,
-          country: "US",
           foursquare_id: null,
           cover_image_url: null,
         })

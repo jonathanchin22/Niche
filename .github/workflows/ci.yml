@@ -95,6 +95,12 @@ jobs:
       - name: Create and seed the test database
         run: e2e/scripts/setup-db.sh
 
+      - name: Test the import functions
+        run: psql -d niche_e2e -f e2e/scripts/import-test.sql
+
+      - name: The newest migration can be applied twice
+        run: psql -v ON_ERROR_STOP=1 -q -d niche_e2e -f "$(ls infrastructure/supabase/migrations/0*.sql | tail -1)"
+
       - name: Start PostgREST and fake auth
         run: |
           curl -sSL https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz | tar -xJ -C "$RUNNER_TEMP"

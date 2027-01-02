@@ -638,7 +638,7 @@ export async function upsertPlace(
     p_address:         place.address ?? "",
     p_city:            place.city ?? "",
     p_state:           place.state ?? "",
-    p_country:         place.country ?? "US",
+    p_country:         place.country ?? "",
     p_lat:             place.lat ?? 0,
     p_lng:             place.lng ?? 0,
     p_google_place_id: place.google_place_id ?? null,

@@ -86,7 +86,7 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
   const isNew = picked && !!added && added.place === place
   const addNew = (pin: boolean) => {
     track("cafe_added", { pinned: pin && !!here })
-    const p = { name: q, address: "", city: "", state: "", lat: pin && here ? here.lat : 0, lng: pin && here ? here.lng : 0, google_place_id: null }
+    const p = { name: q, address: "", city: "", state: "", country: "", lat: pin && here ? here.lat : 0, lng: pin && here ? here.lng : 0, google_place_id: null }
     setAdded({ place: p, how: pin && here ? "here" : "none" })
     onPick(p)
   }
@@ -99,11 +99,11 @@ export default function PlacePicker({ id, query, place, onQueryChange, onPick }:
     if (c.kind === "place") {
       track("cafe_map_picked")
       const { name, address, city, lat, lng, google_place_id } = c.place
-      onPick({ name, address, city, state: "", lat: Number(lat), lng: Number(lng), google_place_id })
+      onPick({ name, address, city, state: "", country: "", lat: Number(lat), lng: Number(lng), google_place_id })
       return
     }
     track("cafe_added", { pinned: true, on_map: true })
-    const p = { name: c.name, address: c.address, city: c.city, state: c.state, lat: c.lat, lng: c.lng, google_place_id: null }
+    const p = { name: c.name, address: c.address, city: c.city, state: c.state, country: c.country, lat: c.lat, lng: c.lng, google_place_id: null }
     setAdded({ place: p, how: "map" })
     onPick(p)
   }
