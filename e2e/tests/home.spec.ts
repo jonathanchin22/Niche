@@ -37,6 +37,10 @@ test("home opens on the map, pulls back from you, and a café is two taps away",
     return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}:${((v * 400) / data.length).toFixed(1)}%`).join("  ")
   }, png))
 
+  // Arrived zoomed well out: the rated café's name, score and rings are already there.
+  await expect(map.locator(".pm-name-rated[data-side=below], .pm-name-rated[data-side=right], .pm-name-rated[data-side=left], .pm-name-rated[data-side=above]").filter({ hasText: "Sightglass" })).toBeVisible()
+  await expect(map.locator(".pm-glow").first()).toBeAttached()
+
   await map.getByRole("button", { name: /^Sightglass, / }).click()
   const card = page.getByRole("article", { name: "Sightglass" })
   await expect(card).toContainText("“floral, like tea”") // the note on its best-scored cup
@@ -70,9 +74,65 @@ test("search finds a café and shows it on the map", async ({ page, context }) =
   await signInAs(context, "maya")
   await page.goto("/")
   await page.getByRole("button", { name: "skip" }).click()
-  await page.getByLabel("search coffee").fill("ritual")
+  await page.getByLabel("search cafés or a city").fill("ritual")
   await page.getByRole("region", { name: "Search results" }).getByRole("button", { name: /^Ritual/ }).click()
   await expect(page.getByRole("article", { name: "Ritual" })).toBeVisible()
+})
+
+test("a city we have cafés in goes straight there, even when a café shares its name", async ({ page, context }) => {
+  let lookups = 0
+  await context.route(/nominatim\.openstreetmap\.org/, route => { lookups++; return route.abort() })
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/")
+  await page.getByRole("button", { name: "skip" }).click()
+  const search = page.getByLabel("search cafés or a city")
+  await search.fill("testville")
+  await expect(page.getByRole("button", { name: /^Testville CA · 3 cafés/ })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Testville .*not rated yet/ })).toBeVisible() // the café called Testville
+  await search.press("Enter")
+  await expect(search).toHaveValue("")
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Testville/ })).toBeVisible()
+  expect(lookups).toBe(0)
+})
+
+test("searching a city goes there, and asks which one when it isn't clear", async ({ page, context }) => {
+  const hit = (id: number, name: string, lat: number, lon: number, state: string) => ({
+    place_id: id, name, display_name: `${name}, ${state}`, lat: String(lat), lon: String(lon),
+    boundingbox: [lat - 0.05, lat + 0.05, lon - 0.05, lon + 0.05].map(String), address: { city: name, state, country: "United States" },
+  })
+  let asked = 0
+  await context.route(/nominatim\.openstreetmap\.org/, route => {
+    const url = new URL(route.request().url())
+    const areas = url.searchParams.get("layer") === "address"
+    if (areas) asked++
+    const body = !areas ? [] : url.searchParams.get("q") === "oakland"
+      ? [hit(1, "Oakland", 37.8044, -122.2712, "California")]
+      : [hit(2, "Springfield", 39.8, -89.65, "Illinois"), hit(3, "Springfield", 42.1, -72.59, "Massachusetts")]
+    return route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) })
+  })
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/")
+  await page.getByRole("button", { name: "skip" }).click()
+  const search = page.getByLabel("search cafés or a city")
+  await search.fill("oakland")
+  await expect(page.getByRole("button", { name: /search the map for “oakland”/ })).toBeVisible()
+  expect(asked).toBe(0) // typing alone never asks the shared service for areas
+  const loaded = page.waitForRequest(r => r.url().includes("/api/places/bbox") && Math.abs(Number(new URL(r.url()).searchParams.get("bounds")!.split(",")[0]) + 122.29) < 0.05)
+  await search.press("Enter")
+  await loaded
+  expect(asked).toBe(1)
+  await expect(search).toHaveValue("")
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Oakland/ })).toBeVisible()
+
+  await search.fill("springfield")
+  await page.getByRole("button", { name: /search the map for “springfield”/ }).click()
+  await page.getByRole("button", { name: /Springfield Massachusetts/ }).click()
+  await page.getByRole("button", { name: "list", exact: true }).click()
+  await expect(page.getByRole("heading", { name: /good in Springfield/ })).toBeVisible()
 })
 
 test("visitors can look around before joining, but people's words stay private", async ({ page, context }) => {
@@ -86,6 +146,24 @@ test("visitors can look around before joining, but people's words stay private",
   expect(await page.content()).not.toContain("floral, like tea")
   await card.getByRole("button", { name: "sign in to see more" }).click()
   await expect(page).toHaveURL(/\/auth\/login/)
+})
+
+test("the map colour you pick in settings is the one home uses", async ({ page, context }) => {
+  await allowLocation(context)
+  await signInAs(context, "maya")
+  await page.goto("/settings")
+  const picker = page.getByRole("combobox", { name: "Map colour" })
+  await expect(picker).toHaveValue("house")
+  await picker.selectOption({ label: "blueberry" })
+  await expect(picker).toHaveValue("blueberry")
+  await page.reload()
+  await expect(picker).toHaveValue("blueberry")
+  await picker.screenshot({ path: shot("map-colours") })
+
+  await page.goto("/")
+  const [r, , b] = await page.getByRole("region", { name: "Map of cafés near you" })
+    .evaluate(el => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number))
+  expect(b!).toBeGreaterThan(r!) // blue, not brown
 })
 
 test("keeping your location to yourself still gets you a map", async ({ page, context }) => {

@@ -7,7 +7,7 @@ import BackButton from "@/components/ui/BackButton"
 import PlaceMapCard from "@/components/map/PlaceMapCard"
 import PinPlaceButton from "@/components/map/PinPlaceButton"
 import { CupTile, PlusIcon, SectionHeading } from "@/components/ui/Primitives"
-import { APP_ID, formatScore, isHomePlace, type Cup, type Person } from "@/lib/boba"
+import { APP_ID, formatScore, type Cup, type Person } from "@/lib/boba"
 import { buildShopMenu } from "@/lib/toppings"
 
 export default async function PlacePage({ params }: { params: { id: string } }) {
@@ -20,7 +20,7 @@ export default async function PlacePage({ params }: { params: { id: string } }) 
     getFollowing(supabase, user.id),
     getFirstLog(supabase, params.id).catch(() => null),
   ])
-  if (!place || isHomePlace(place)) notFound()
+  if (!place) notFound()
 
   const { toppings } = buildShopMenu(await getShopLogs(supabase, { app_id: APP_ID, shop: { name: place.name, google_place_id: place.google_place_id ?? null } }))
 

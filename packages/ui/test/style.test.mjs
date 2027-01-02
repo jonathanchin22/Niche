@@ -10,7 +10,7 @@ const theme = {
   label: "#6b5c4a", halo: "#f7f3ee", pin: "#1c1410", pinText: "#faf8f4", dot: "#7d6858",
 }
 const style = buildMapStyle(theme)
-const OPENMAPTILES_LAYERS = new Set(["water", "waterway", "landcover", "landuse", "park", "building", "transportation", "transportation_name", "place", "water_name"])
+const OPENMAPTILES_LAYERS = new Set(["water", "waterway", "landcover", "landuse", "park", "building", "transportation", "transportation_name", "place", "water_name", "boundary"])
 
 test("every layer reads a real OpenMapTiles source layer", () => {
   for (const layer of style.layers) {

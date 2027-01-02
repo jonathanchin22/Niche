@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { INTRO_MS, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
-import { crowdedScores } from "../src/map/cluster.ts"
+import { INTRO_MS, areaZoom, introEase, introReach, metresPerPixel, planIntro, zoomToFit } from "../src/map/intro.ts"
+import { crowdedScores, scoreRadius } from "../src/map/cluster.ts"
+import { nameBox, placeNames } from "../src/map/names.ts"
 import { rankPlaces } from "../src/home/rank.ts"
 
 const HERE = { lat: 43.47, lng: -80.53 }
@@ -60,10 +61,50 @@ test("ranking: rated first, one lucky 10 doesn't beat twenty 9s, unrated chains 
 test("scores on the map never cover each other, and the one you picked always shows", () => {
   for (let seed = 1; seed <= 100; seed++) {
     const r = rand(seed)
-    const pins = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, x: r() * 390, y: r() * 700, score: r() * 10 }))
+    const pins = Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, x: r() * 390, y: r() * 700, score: r() * 10 })).map(p => ({ ...p, r: scoreRadius(p.score) }))
     const crowded = crowdedScores(pins, "s7")
     const open = pins.filter(p => !crowded.has(p.id))
     assert.ok(!crowded.has("s7"))
-    for (const a of open) for (const b of open) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 56 || Math.abs(a.y - b.y) >= 34)
+    for (const a of open) for (const b of open) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r)
+  }
+})
+
+test("a better score is never drawn smaller", () => {
+  for (let s = 0; s < 10; s += 0.1) assert.ok(scoreRadius(s + 0.1) >= scoreRadius(s))
+  assert.ok(scoreRadius(9.5) > scoreRadius(7.5) * 1.2)
+})
+
+test("names never run into each other or cover a pin, and the selected one always shows", () => {
+  const screen = { width: 390, height: 760 }
+  for (let seed = 1; seed <= 200; seed++) {
+    const r = rand(seed)
+    const pins = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, x: r() * 390, y: r() * 760, r: 5 + r() * 24, w: 40 + r() * 110, h: 15, rank: i === 3 ? 0 : 1 + r() * 30 }))
+    const sides = placeNames(pins, pins, screen)
+    assert.ok(sides.has("n3"))
+    const boxes = pins.filter(p => sides.has(p.id) && p.id !== "n3").map(p => nameBox(p, sides.get(p.id)))
+    for (const a of boxes) {
+      assert.ok(a.left >= 0 && a.right <= 390 && a.top >= 0 && a.bottom <= 760)
+      for (const b of boxes) if (a !== b) assert.ok(a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top)
+      for (const p of pins) assert.ok(a.left >= p.x + p.r || a.right <= p.x - p.r || a.top >= p.y + p.r || a.bottom <= p.y - p.r)
+    }
+  }
+})
+
+test("with room to spare, every name shows, under its pin", () => {
+  const pins = [1, 2, 3].map(i => ({ id: `p${i}`, x: 195, y: i * 150, r: 11, w: 90, h: 15, rank: 20 }))
+  assert.deepEqual([...placeNames(pins, pins, { width: 390, height: 760 }).values()], ["below", "below", "below"])
+})
+
+test("searching a city lands close enough to fill in its shops, on any phone; a country shows whole", () => {
+  for (const lat of [0, 25, 43.5, 60]) for (const screen of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
+    const box = d => ({ west: -80 - d, east: -80 + d, south: lat - d, north: lat + d })
+    for (const d of [0, 0.005, 0.05, 0.3]) {
+      const z = areaZoom(box(d), screen)
+      const m = metresPerPixel(lat, z)
+      assert.ok((screen.height * m) / 111_320 <= 0.06, `${lat} ${d} tall`)
+      assert.ok((screen.width * m) / (111_320 * Math.cos((lat * Math.PI) / 180)) <= 0.06, `${lat} ${d} wide`)
+      assert.ok(z <= 15.5)
+    }
+    assert.ok(areaZoom(box(15), screen) < 7)
   }
 })

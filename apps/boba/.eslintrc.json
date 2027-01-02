@@ -2,5 +2,22 @@
   "extends": [
     "next/core-web-vitals",
     "next/typescript"
-  ]
+  ],
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "JSXText[value=/(made|brewed) at home/i]",
+        "message": "Boba is always from a shop: logging at home is brew's feature, not boba's."
+      },
+      {
+        "selector": "Literal[value=/(made|brewed) at home/i]",
+        "message": "Boba is always from a shop: logging at home is brew's feature, not boba's."
+      },
+      {
+        "selector": "Identifier[name=/^(atHome|isHomePlace|HOME_PLACE_ID)$/]",
+        "message": "Boba is always from a shop: logging at home is brew's feature, not boba's."
+      }
+    ]
+  }
 }

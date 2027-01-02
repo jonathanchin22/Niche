@@ -33,6 +33,19 @@ export const metresPerPixel = (lat: number, zoom: number) => (78_271.517 * Math.
 export const zoomToFit = (lat: number, metres: number, px: number) =>
   Math.log2((78_271.517 * Math.cos((lat * Math.PI) / 180) * px) / metres)
 
+/** The widest view that still counts as one neighbourhood, which the apps fill in with shops when it's new. */
+const FILL_IN_DEG = 0.058
+
+/** How close to look at a searched area: a city's centre, a whole neighbourhood, or a region in full. */
+export function areaZoom({ west, south, east, north }: { west: number; south: number; east: number; north: number }, { width, height }: { width: number; height: number }): number {
+  const lat = (south + north) / 2
+  const cos = Math.cos((lat * Math.PI) / 180)
+  const fit = Math.min(zoomToFit(lat, Math.max(north - south, 1e-4) * 111_320, height * 0.6), zoomToFit(lat, Math.max(east - west, 1e-4) * 111_320 * cos, width * 0.9))
+  if (fit < 7.5) return Math.max(3, fit)
+  const filled = Math.max(zoomToFit(lat, FILL_IN_DEG * 111_320, height), zoomToFit(lat, FILL_IN_DEG * 111_320 * cos, width))
+  return Math.min(15.5, Math.max(fit, filled))
+}
+
 /** How far out to end up: the nearest dozen or so, but neither one street nor the whole region. */
 export function introReach(distances: number[], count = 12): number {
   const sorted = [...distances].sort((a, b) => a - b)

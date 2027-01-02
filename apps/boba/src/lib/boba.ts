@@ -4,19 +4,11 @@ import type { BobaIceLevel, BobaSugarLevel, BobaTasteAttributes, Place, Review, 
 
 export const APP_ID = "boba" as const
 
-/** Tea made at home shares one place row per app (see ReviewForm). */
-export const HOME_PLACE_ID = "boba_home"
-
 export const SUGAR_LEVELS: BobaSugarLevel[] = [0, 25, 50, 75, 100]
 export const ICE_LEVELS: BobaIceLevel[] = ["no ice", "less", "regular", "extra"]
 
-export function isHomePlace(place: { google_place_id?: string | null } | null | undefined) {
-  return place?.google_place_id === HOME_PLACE_ID
-}
-
-export function placeLabel(place: { name?: string | null; city?: string | null; google_place_id?: string | null } | null | undefined) {
+export function placeLabel(place: { name?: string | null; city?: string | null } | null | undefined) {
   if (!place) return ""
-  if (isHomePlace(place)) return "made at home"
   return [place.name, place.city].filter(Boolean).join(", ")
 }
 

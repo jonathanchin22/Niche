@@ -12,7 +12,7 @@ import { BobaCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
 import ToppingPicker from "./ToppingPicker"
 import { useShopMenu } from "./useShopMenu"
-import { APP_ID, HOME_PLACE_ID, ICE_LEVELS, SUGAR_LEVELS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
+import { APP_ID, ICE_LEVELS, SUGAR_LEVELS, formatScore, iceLabel, inferDrinkType } from "@/lib/boba"
 
 const TASTING_NOTES = ["creamy", "chewy", "fruity", "floral", "rich", "light", "not too sweet", "refreshing"] as const
 
@@ -52,7 +52,6 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const [drink, setDrink] = useState("")
   const [shopQuery, setShopQuery] = useState(initialPlace?.name ?? initialName ?? "")
   const [place, setPlace] = useState<PickedPlace | null>(initialPlace ?? null)
-  const [atHome, setAtHome] = useState(false)
   const [score, setScore] = useState<number | null>(null)
   const [sugar, setSugar] = useState<BobaSugarLevel | null>(null)
   const [ice, setIce] = useState<BobaIceLevel | null>(null)
@@ -71,18 +70,17 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
     setPhotoPreview(URL.createObjectURL(file))
   }
 
-  const pickPlace = (p: PickedPlace) => { setAtHome(false); setPlace(p); setShopQuery(p.name) }
+  const pickPlace = (p: PickedPlace) => { setPlace(p); setShopQuery(p.name) }
   const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t])
 
-  const shop = atHome ? null : place
-  const menu = useShopMenu(shop)
+  const menu = useShopMenu(place)
   const needle = drink.trim().toLowerCase()
   const drinkIdeas = menu.drinks.filter(d => d.toLowerCase() !== needle && d.toLowerCase().includes(needle))
 
   const submit = () => {
     if (!drink.trim()) { setError("What did you order?"); return }
     const typedName = shopQuery.trim()
-    if (!atHome && !place && !typedName) { setError("Where was it — search a shop or pick “made at home”."); return }
+    if (!place && !typedName) { setError("Where was it? Search for the shop, or type its name."); return }
     if (score == null) { setError("How was it? Tap loved it, it was fine or not for me."); return }
     setError(null)
 
@@ -100,11 +98,9 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
         }
 
         // A typed name that wasn't picked from search is saved as-is (deduped by name).
-        const chosen: PickedPlace = atHome
-          ? { name: "Made at home", address: "", city: "home", state: "home", lat: 0, lng: 0, google_place_id: HOME_PLACE_ID }
-          : place && place.name === typedName
-            ? place
-            : { name: typedName, address: "", city: "", state: "", lat: 0, lng: 0, google_place_id: null }
+        const chosen: PickedPlace = place && place.name === typedName
+          ? place
+          : { name: typedName, address: "", city: "", state: "", lat: 0, lng: 0, google_place_id: null }
 
         const saved = await upsertPlace(supabase, {
           app_id: APP_ID,
@@ -138,8 +134,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
 
         track("cup_logged", {
           has_photo: imageUrls.length > 0,
-          at_home: atHome,
-          picked_place: !!chosen.google_place_id && !atHome,
+          picked_place: !!chosen.google_place_id,
           seconds_to_log: Math.round((Date.now() - openedAt.current) / 1000),
         })
 
@@ -188,7 +183,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           <input id="drink" value={drink} onChange={e => setDrink(e.target.value)} placeholder="brown sugar milk tea" autoComplete="off"
             className="line-input" style={{ height: 56, fontFamily: "var(--font-display)", fontSize: 32 }} />
           {drinkIdeas.length > 0 && (
-            <div role="group" aria-label={`Logged at ${shop?.name}`} style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 8 }}>
+            <div role="group" aria-label={`Logged at ${place?.name}`} style={{ display: "flex", gap: 8, overflowX: "auto", paddingTop: 8 }}>
               {drinkIdeas.map(d => <button key={d} type="button" className="pill" onClick={() => setDrink(d)}>{d}</button>)}
             </div>
           )}
@@ -196,19 +191,16 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10, position: "relative" }}>
           <label htmlFor="shop" className="t-label">where</label>
-          {atHome ? (
-            <p style={{ height: 44, display: "flex", alignItems: "center", borderBottom: "1px solid var(--c-rule)", fontSize: 17 }}>made at home</p>
-          ) : (
-            <PlacePicker id="shop" query={shopQuery} place={place}
-              onQueryChange={q => { setShopQuery(q); if (place && q !== place.name) setPlace(null) }}
-              onPick={pickPlace} />
+          <PlacePicker id="shop" query={shopQuery} place={place}
+            onQueryChange={q => { setShopQuery(q); if (place && q !== place.name) setPlace(null) }}
+            onPick={pickPlace} />
+          {recentPlaces.length > 0 && (
+            <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
+              {recentPlaces.map(p => (
+                <button key={p.id} type="button" className="pill" aria-pressed={place?.name === p.name} onClick={() => pickPlace(p)}>{p.name}</button>
+              ))}
+            </div>
           )}
-          <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
-            <button type="button" className="pill" aria-pressed={atHome} onClick={() => setAtHome(h => !h)}>made at home</button>
-            {recentPlaces.map(p => (
-              <button key={p.id} type="button" className="pill" aria-pressed={!atHome && place?.name === p.name} onClick={() => pickPlace(p)}>{p.name}</button>
-            ))}
-          </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -238,7 +230,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </div>
         </fieldset>
 
-        <ToppingPicker shopName={shop?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
+        <ToppingPicker shopName={place?.name ?? null} shopToppings={menu.toppings} value={toppings} onChange={setToppings} />
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
           <legend className="t-label" style={{ marginBottom: 10 }}>tasted</legend>

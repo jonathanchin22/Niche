@@ -114,6 +114,25 @@ test("blocking hides their cups everywhere, and unblocking brings them back", as
   await expect(page.getByRole("heading", { name: "Flat white" })).toBeVisible()
 })
 
+test("you can edit the drink, score and note on your own cup, and nobody else's", async ({ page, context }) => {
+  await signInAs(context, "maya")
+  await page.goto("/review/20000000-0000-0000-0000-000000000003") // maya's latte, 7.8
+  await page.getByRole("button", { name: "edit", exact: true }).click()
+  const form = page.getByRole("form", { name: "Edit your review" })
+  await form.getByLabel("what you had").fill("Oat latte")
+  await form.getByRole("button", { name: "6 out of 10" }).click()
+  await form.getByLabel("your note").fill("better hot")
+  await form.getByRole("button", { name: "save" }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "Oat latte" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText("“better hot”")).toBeVisible()
+  await expect(page.getByText("6.0").first()).toBeVisible()
+
+  await page.goto(`/review/${PRIYA_FLAT_WHITE}`)
+  await expect(page.getByRole("button", { name: "edit", exact: true })).toHaveCount(0)
+})
+
 test("deleting your account removes you", async ({ browser }) => {
   const leaving = await browser.newContext()
   await signInAs(leaving, "leaving")

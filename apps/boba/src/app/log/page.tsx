@@ -3,7 +3,7 @@ import { getPlaceById, getUserReviews } from "@niche/database"
 import type { Place } from "@niche/shared-types"
 import AppShell from "@/components/ui/AppShell"
 import ReviewForm, { type RecentPlace } from "@/components/review/ReviewForm"
-import { APP_ID, isHomePlace, type Cup } from "@/lib/boba"
+import { APP_ID, type Cup } from "@/lib/boba"
 
 function toRecent(p: Pick<Place, "id" | "name" | "address" | "city" | "state" | "lat" | "lng" | "google_place_id">): RecentPlace {
   return {
@@ -26,7 +26,7 @@ export default async function LogPage({ searchParams }: { searchParams: { place?
   const recentPlaces: RecentPlace[] = []
   for (const item of recent) {
     const p = (item.review as Cup | undefined)?.place as Place | undefined
-    if (!p || isHomePlace(p) || seen.has(p.id)) continue
+    if (!p || seen.has(p.id)) continue
     seen.add(p.id)
     recentPlaces.push(toRecent(p))
     if (recentPlaces.length === 3) break
@@ -34,7 +34,7 @@ export default async function LogPage({ searchParams }: { searchParams: { place?
 
   return (
     <AppShell nav={false}>
-      <ReviewForm userId={user.id} recentPlaces={recentPlaces} initialPlace={place && !isHomePlace(place) ? toRecent(place) : null} initialName={searchParams.cafe?.slice(0, 120)} />
+      <ReviewForm userId={user.id} recentPlaces={recentPlaces} initialPlace={place ? toRecent(place) : null} initialName={searchParams.cafe?.slice(0, 120)} />
     </AppShell>
   )
 }

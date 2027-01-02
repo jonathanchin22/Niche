@@ -6,6 +6,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
 import { deleteMyAccount, unblockUser } from "@niche/database"
+import { BOBA_PALETTES, MapColourPicker } from "@niche/ui/map"
+import { PIN_COLOUR, useMapColour } from "@/components/map/theme"
 import { Avatar, SectionHeading } from "@/components/ui/Primitives"
 
 type Person = { id: string; username: string; display_name: string; avatar_url: string | null }
@@ -24,14 +26,18 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, startBusy] = useTransition()
+  const [palette, choosePalette] = useMapColour()
 
-  const unblock = (person: Person) => {
-    setBlocked(list => list.filter(p => p.id !== person.id))
-    unblockUser(createClient(), { blocker_id: userId, blocked_id: person.id }).catch(() => {
-      setBlocked(list => [person, ...list])
+  // They leave the list once it's saved, so walking away early can't lose it.
+  const unblock = (person: Person) => startBusy(async () => {
+    setError(null)
+    try {
+      await unblockUser(createClient(), { blocker_id: userId, blocked_id: person.id })
+      setBlocked(list => list.filter(p => p.id !== person.id))
+    } catch {
       setError(`Couldn't unblock @${person.username} — try again.`)
-    })
-  }
+    }
+  })
 
   const signOut = () => startBusy(async () => {
     await createClient().auth.signOut()
@@ -77,6 +83,11 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
         </button>
       </section>
 
+      <SectionHeading aside={<span className="t-label">on this device</span>}>map colour</SectionHeading>
+      <section style={{ padding: "4px 24px 0" }}>
+        <MapColourPicker palettes={BOBA_PALETTES} value={palette.id} onChange={choosePalette} pin={PIN_COLOUR} />
+      </section>
+
       <SectionHeading aside={<span className="t-label">{blocked.length}</span>}>blocked</SectionHeading>
       <section style={{ padding: "0 24px" }}>
         {blocked.length === 0 ? (
@@ -87,7 +98,7 @@ export default function SettingsClient({ userId, email, blocked: initialBlocked,
               <Avatar user={p} size={32} />
               <span style={{ fontSize: 15, overflow: "hidden", textOverflow: "ellipsis" }}>@{p.username}</span>
             </span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => unblock(p)}>unblock</button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => unblock(p)}>unblock</button>
           </div>
         ))}
       </section>

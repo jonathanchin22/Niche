@@ -12,7 +12,11 @@ on conflict (id) do nothing;
 insert into places (id, app_id, name, address, city, state, country, lat, lng, google_place_id) values
   ('10000000-0000-0000-0000-000000000001', 'brew', 'Sightglass', '270 7th St', 'San Francisco', 'CA', 'US', 37.7766, -122.4086, 'osm_node_1'),
   ('10000000-0000-0000-0000-000000000002', 'brew', 'Ritual', '1026 Valencia St', 'San Francisco', 'CA', 'US', 37.7564, -122.4213, 'osm_node_2'),
-  ('10000000-0000-0000-0000-000000000003', 'brew', 'Blue Bottle', '66 Mint St', 'San Francisco', 'CA', 'US', 37.7823, -122.4073, 'osm_node_3')
+  ('10000000-0000-0000-0000-000000000003', 'brew', 'Blue Bottle', '66 Mint St', 'San Francisco', 'CA', 'US', 37.7823, -122.4073, 'osm_node_3'),
+  -- A city with a café named after it, far from everything else.
+  ('10000000-0000-0000-0000-000000000011', 'brew', 'Testville', '1 Main St', 'Testville', 'CA', 'US', 40.1000, -121.0000, 'osm_node_9011'),
+  ('10000000-0000-0000-0000-000000000012', 'brew', 'Corner Cup', '2 Main St', 'Testville', 'CA', 'US', 40.1010, -121.0010, 'osm_node_9012'),
+  ('10000000-0000-0000-0000-000000000013', 'brew', 'Mill Coffee', '3 Main St', 'Testville', 'California', 'US', 40.1020, -121.0020, 'osm_node_9013')
 on conflict (id) do nothing;
 
 insert into follows (follower_id, following_id) values

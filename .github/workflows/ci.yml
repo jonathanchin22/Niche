@@ -47,6 +47,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
           NEXT_PUBLIC_APP_ID: boba
+          NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/stand-in-fonts.cjs
 
   e2e:
     name: End-to-end (brew)
@@ -109,6 +110,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://localhost:54399
           NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e
+          NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/stand-in-fonts.cjs
 
       - name: Install Chromium
         run: pnpm --filter @niche/e2e exec playwright install --with-deps chromium

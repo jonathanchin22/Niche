@@ -9,11 +9,22 @@ export interface MapTheme {
   park: string
   landuse: string
   building: string
+  /** Where the shops are: commercial and retail areas. Defaults to `landuse`. */
+  town?: string
+  /** Universities, schools and hospitals. Defaults to `landuse`. */
+  campus?: string
+  /** Motorways and trunk roads, the lines between parts of a city. Defaults to `roadMajor`. */
+  highway?: string
+  /** City and district borders. Defaults to `rail`. */
+  border?: string
   roadMajor: string
   roadMinor: string
   roadCasing: string
   rail: string
   label: string
+  /** Names of shops, and of cities and neighbourhoods. Default to `label`. */
+  name?: string
+  placeName?: string
   halo: string
   /** A reviewed place's score pin, and its text. */
   pin: string

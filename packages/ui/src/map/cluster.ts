@@ -61,20 +61,22 @@ export function clusterPoints(points: ScreenPoint[], radiusPx: number): { single
   return { singles, clusters }
 }
 
-/** A reviewed place's score pin on screen. */
-export interface ScorePin { id: string; x: number; y: number; score: number }
+/** A reviewed place's score pin on screen: a circle of radius `r`. */
+export interface ScorePin { id: string; x: number; y: number; r: number; score: number }
+
+/** How big a score is drawn: the better the place, the bigger. */
+export const scoreRadius = (score: number) => 18 + Math.min(4, Math.max(0, score - 6)) * 2.75
 
 /**
- * Score pins that would cover a more important one: these shrink to the plain
- * mark until you zoom in. The selected place always keeps its score, then the
- * best scores.
+ * Score pins that would cover a more important one: these shrink until you
+ * zoom in. The selected place always keeps its size, then the best scores.
  */
-export function crowdedScores(pins: readonly ScorePin[], selectedId: string | null, { width = 56, height = 34 } = {}): Set<string> {
+export function crowdedScores(pins: readonly ScorePin[], selectedId: string | null): Set<string> {
   const rank = (p: ScorePin) => (p.id === selectedId ? Infinity : p.score)
   const kept: ScorePin[] = []
   const crowded = new Set<string>()
   for (const p of [...pins].sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1))) {
-    if (kept.some(k => Math.abs(k.x - p.x) < width && Math.abs(k.y - p.y) < height)) crowded.add(p.id)
+    if (kept.some(k => Math.hypot(k.x - p.x, k.y - p.y) < k.r + p.r)) crowded.add(p.id)
     else kept.push(p)
   }
   return crowded
