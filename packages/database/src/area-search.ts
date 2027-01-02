@@ -24,7 +24,7 @@ export async function findKnownCities(supabase: SupabaseClient, { app_id, query,
   const { city } = splitQuery(query)
   if (city.length < 2) return []
   const { data, error } = await supabase.from("places").select("city, state, lat, lng")
-    .eq("app_id", app_id).eq("relevant", true).ilike("city", `${city.replace(/[\\%_]/g, "\\$&")}%`).limit(1000)
+    .eq("app_id", app_id).eq("relevant", true).eq("closed", false).ilike("city", `${city.replace(/[\\%_]/g, "\\$&")}%`).limit(1000)
   if (error) throw error
   return citiesFrom(data ?? [], noun).slice(0, 3)
 }

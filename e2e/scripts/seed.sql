@@ -16,7 +16,10 @@ insert into places (id, app_id, name, address, city, state, country, lat, lng, g
   -- A city with a café named after it, far from everything else.
   ('10000000-0000-0000-0000-000000000011', 'brew', 'Testville', '1 Main St', 'Testville', 'CA', 'US', 40.1000, -121.0000, 'osm_node_9011'),
   ('10000000-0000-0000-0000-000000000012', 'brew', 'Corner Cup', '2 Main St', 'Testville', 'CA', 'US', 40.1010, -121.0010, 'osm_node_9012'),
-  ('10000000-0000-0000-0000-000000000013', 'brew', 'Mill Coffee', '3 Main St', 'Testville', 'California', 'US', 40.1020, -121.0020, 'osm_node_9013')
+  ('10000000-0000-0000-0000-000000000013', 'brew', 'Mill Coffee', '3 Main St', 'Testville', 'California', 'US', 40.1020, -121.0020, 'osm_node_9013'),
+  -- Two that people say have closed.
+  ('10000000-0000-0000-0000-000000000021', 'brew', 'Last Call Coffee', '9 End Rd', '', 'CA', 'US', 41.1000, -120.0000, 'osm_node_9021'),
+  ('10000000-0000-0000-0000-000000000022', 'brew', 'Shut Door Espresso', '10 End Rd', '', 'CA', 'US', 41.1010, -120.0010, 'osm_node_9022')
 on conflict (id) do nothing;
 
 insert into follows (follower_id, following_id) values
@@ -39,3 +42,6 @@ insert into reviews (id, app_id, user_id, place_id, score, item_name, category, 
 on conflict (id) do nothing;
 
 update reviews set personal_rank = score where personal_rank is null;
+
+-- Jonah's word is enough to say a place has closed.
+insert into place_checkers (user_id) values ('00000000-0000-0000-0000-000000000004') on conflict do nothing;

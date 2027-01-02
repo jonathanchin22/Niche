@@ -32,6 +32,12 @@ export function writeHome<P>(key: string, state: Omit<HomeState<P>, "savedAt">) 
   }
 }
 
+/** Takes a place that has closed off the kept map, for when it was reported on its own page. */
+export function dropFromHome(key: string, placeId: string) {
+  const was = readHome<{ id: string }>(key)
+  if (was) writeHome(key, { ...was, places: was.places.filter(p => p.id !== placeId), selectedId: was.selectedId === placeId ? null : was.selectedId })
+}
+
 /** True the first time it's asked on this device. */
 export function firstOpen(key: string): boolean {
   try {

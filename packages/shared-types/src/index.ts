@@ -56,6 +56,8 @@ export interface Place {
   kind?: "specialty" | "chain" | "casual" | "other" | null
   descriptors?: string[]
   relevant?: boolean
+  // Closed for good (migration 016): off the map, but its page and reviews stay
+  closed?: boolean
   created_at: string
   updated_at: string
 }

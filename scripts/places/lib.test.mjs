@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  BOBA_EXPORT_NAMES, REGIONS, asRow, batches, dedupe, inBox, inUS, osmPlaces, overpassTileQuery, overturePlaces, tiles,
+  BOBA_EXPORT_NAMES, REGIONS, asRow, batches, closures, dedupe, inBox, inUS, osmPlaces, overpassTileQuery, overturePlaces, tiles,
 } from "./lib.mjs"
 
 const SOCAL = REGIONS.socal.box
@@ -129,4 +129,9 @@ test("batches stay within import_places()'s limit", () => {
   assert.equal(b.length, 5)
   assert.ok(b.every(x => x.length <= 250))
   assert.equal(b.flat().length, 1201)
+})
+
+test("closures: only listings that say so count as closed or open", () => {
+  const listing = (id, operating_status) => ({ id, operating_status })
+  assert.deepEqual(closures([listing("a", "permanently_closed"), listing("b", "open"), listing("c", null), listing("d", "temporarily_closed")]), { closed: ["ovm_a"], open: ["ovm_b"] })
 })

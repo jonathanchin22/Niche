@@ -112,6 +112,9 @@ Production is up to date through `013` (applied September 2026). Recent ones:
 - `015_places_in_view.sql`: `places_in_bbox()`, the places on the map's screen;
   `import_places()` (OpenStreetMap or Overture rows) and `mark_region_seeded()` for the
   regional import (operators only).
+- `016_closed_places.sql`: shops that have closed for good leave the map, lists and search but
+  keep their page and reviews. Either the map data says so (`sync_listed_closed()`, run by the
+  monthly import) or people do (`say_place_closed()`: two people, or one in `place_checkers`).
 
 ### Place catalog and classification
 

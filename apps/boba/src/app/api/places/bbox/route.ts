@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       seed: !!user,
       overpassEndpoints: process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : undefined,
     })
-    return NextResponse.json(result, { headers: { "Cache-Control": "private, max-age=60" } })
+    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     console.error("places/bbox failed:", error)
     return NextResponse.json({ error: "Couldn't load places on the map" }, { status: 500 })
