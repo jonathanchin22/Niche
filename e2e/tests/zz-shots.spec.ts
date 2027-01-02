@@ -47,6 +47,13 @@ test("new person", async ({ page, context }) => {
   for (const [n, u] of [["new-friends", "/friends"], ["new-profile", "/profile"], ["new-log", "/log"]] as const) { await page.goto(BASE + u); await page.waitForTimeout(1200); await shot(page, n) }
 })
 
+test("quiet menu", async ({ browser }) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }); await signInAs(c, "maya"); const page = await c.newPage()
+  await page.goto(BASE + "/review/" + THEIRS); await page.getByRole("button", { name: "More options" }).click(); await page.waitForTimeout(700)
+  const b = (await page.screenshot({ type: "jpeg", quality: 84 })).toString("base64")
+  for (let i = 0; i < b.length; i += 3000) console.log(`IMG|${APP}_menu|${b.slice(i, i + 3000)}`)
+})
+
 test("share card", async ({ browser }) => {
   const c = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 }); const page = await c.newPage()
   await page.goto(BASE + "/auth/login"); await page.waitForTimeout(800)
