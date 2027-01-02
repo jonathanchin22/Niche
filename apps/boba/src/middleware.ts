@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server"
 
 const PUBLIC_ROUTES = ["/auth/login", "/auth/signup", "/auth/callback", "/join", "/privacy", "/terms", "/credits"]
 
+/** The map home and the shops on it: anyone can look around before joining. */
+const OPEN_TO_ALL = ["/", "/api/places/bbox"]
+
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
 
@@ -30,7 +33,7 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Not logged in — redirect to login (except public routes)
-  if (!user && !PUBLIC_ROUTES.some((r) => pathname.startsWith(r))) {
+  if (!user && !OPEN_TO_ALL.includes(pathname) && !PUBLIC_ROUTES.some((r) => pathname.startsWith(r))) {
     return NextResponse.redirect(new URL("/auth/login", request.url))
   }
 

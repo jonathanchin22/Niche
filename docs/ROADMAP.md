@@ -1,6 +1,23 @@
 # Niche: from hobby app to a habit people come back to
 
-_Status (September 2026): the first slice has shipped (see "Progress" at the end). Everything else is planned._
+_Status (January 2027): the first slice and the map home have shipped (see "Progress" at the end)._
+
+
+## Feature list (January 2027): start here
+
+Home is now the map (`packages/ui/src/home`, used by both apps). New features belong on it or around it: the map and its cards, the list, Friends, +, You. Take the highest item that isn't done. Items marked with a pull request were built for the old screens: bring that work over instead of starting again.
+
+1. **Put logged places on the map.** Most early logs were typed in by hand and have no location, so their scores and words never show up at home (every brew café, and 7 boba shops). When someone opens one of their own logs, or that place's page, ask "where is this?" with map suggestions to pick from. Never guess a location.
+2. **Order it again** ([#27](https://github.com/jonathanchin22/Niche/pull/27)): one tap to log your usual. Both apps.
+3. **Invite links** ([#24](https://github.com/jonathanchin22/Niche/pull/24); #23 is an earlier duplicate): a friend's link that follows you both, and lands on a map where their places stand out.
+4. **Relevance.** Record when someone opens a place or taps its pin (place, app, day; counts only, no location), then rank by: logs and "want to try" first, recent and from friends above others, views a little. One function in `packages/ui/src/home/rank.ts`, with tests. Big chains stay last until people log there.
+5. **One line for your friends.** Ask for a short line when logging ("worth the line"), since these are the words that pop up in the opening. Keep the longer note optional.
+6. **A friend's latest, on the map.** Coming back to the map shows one new log from someone you follow beside its pin. At most one per visit.
+7. **Photos view.** A third view beside map and list: one drink per screen, from places in view, with "want to try" and "see the shop". Only once an area has about 10 photos.
+8. **Your taste** in You: brew's palate ([#28](https://github.com/jonathanchin22/Niche/pull/28); #25 is an earlier duplicate) and boba's sweet spot ([#29](https://github.com/jonathanchin22/Niche/pull/29)).
+9. **Trending.** A filter for places doing better than their own usual week, so small places can beat busy ones. Needs item 4, and about 30 logs a week in an area before it means anything; hide it where there's less.
+
+Keep: the opening stays under 6 seconds the first time and under 3 after that, can be skipped, and never blocks the map. People's notes and names are only shown to people who've joined.
 
 ## Context
 brew and boba now work: redesigned UI, a friends feed, nearby cafés, a hardened database. But nothing brings people back after day one:
@@ -14,7 +31,7 @@ Decisions from the user:
 - **One app with niche "rooms",** only if it stays personal and uncongested.
 
 Apps that retain well in this space each have one sharp loop:
-- **Beli:** head-to-head ranking builds your personal list.
+- **Beli:** a quick verdict, then a score, builds your personal list.
 - **Letterboxd:** a diary plus yearly stats and lists.
 - **Strava:** kudos, segments and weekly recaps.
 - **Untappd:** check-ins at a venue, badges and venue leaderboards.
@@ -62,9 +79,7 @@ Niche's version:
    - The café is auto-picked from location. The existing `findNearbyPlaces` in `packages/database/src/nearby.ts` supplies the list; this adds choosing one automatically.
    - Drink autocomplete from the café's past logs.
    - Score, then save.
-5. **Pairwise ranking (Beli's core mechanic).** After scoring, ask "better or worse than your Phin cortado?" two or three times.
-   - This produces a personal ranked list per drink type, which is addictive and gives far better data than a raw 0–10.
-   - Store it as `rank_position` or an Elo-style rating per user and category in a new migration. The 0–10 score stays visible.
+5. ~~**Pairwise ranking (Beli's core mechanic).**~~ Shipped, then replaced: the "which was better?" questions felt like a survey. Logging now asks how it was (loved it / it was fine / not for me), which presets a score, and you tap the exact number (1–10, halves). Your ranked list is your scores.
 
 ## Phase 2: Native app plus push, the retention engine (4–6 weeks)
 1. **Expo (React Native) in the monorepo** as `apps/mobile`.
@@ -163,6 +178,7 @@ Together these make the web apps measurable, store-ready and noticeably stickier
   - Sign in with Apple (Apple developer account).
   - A legal read of the privacy and terms drafts.
   - A Supabase staging branch (needs a paid plan).
-- **Next:**
+- **Done: the map is home** (January 2027). Opening, search, filters, list and place cards for both apps; the feed moved to Friends; visitors can look around; brew keeps big chains out of sight.
+- **Next:** the feature list at the top, then:
   - Phase 1 onboarding, invite links and camera-first logging.
   - Then Phase 2, the native app with push.

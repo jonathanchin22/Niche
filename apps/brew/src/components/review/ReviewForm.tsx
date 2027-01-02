@@ -5,11 +5,10 @@ import { useRef, useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@niche/auth/client"
-import { createReview, getRankLadder, upsertPlace } from "@niche/database"
-import type { Review } from "@niche/shared-types"
+import { ScorePicker } from "@niche/ui/score"
+import { createReview, upsertPlace } from "@niche/database"
 import { SteamingCup } from "@/components/ui/Doodles"
 import PlacePicker, { type PickedPlace } from "./PlacePicker"
-import RankStep, { type NewCup } from "./RankStep"
 import { APP_ID, HOME_PLACE_ID, formatScore } from "@/lib/brew"
 
 const TASTING_NOTES = ["silky", "nutty", "bright", "chocolatey", "fruity", "floral", "bold", "smooth", "syrupy", "clean"] as const
@@ -62,13 +61,12 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const [cafe, setCafe] = useState(initialPlace?.name ?? initialName ?? "")
   const [place, setPlace] = useState<PickedPlace | null>(initialPlace ?? null)
   const [atHome, setAtHome] = useState(false)
-  const [score, setScore] = useState(7.5)
+  const [score, setScore] = useState<number | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [note, setNote] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [saving, startSaving] = useTransition()
   const openedAt = useRef(Date.now())
-  const [ranking, setRanking] = useState<{ cup: NewCup; ladder: Review[] } | null>(null)
 
   const pickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -83,6 +81,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
   const submit = () => {
     if (!drink.trim()) { setError("What did you drink?"); return }
     if (!atHome && !cafe.trim()) { setError("Where was it — pick a café or “at home”."); return }
+    if (score == null) { setError("How was it? Tap loved it, it was fine or not for me."); return }
     setError(null)
 
     startSaving(async () => {
@@ -119,7 +118,7 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           app_id: APP_ID,
           user_id: userId,
           place_id: saved.id,
-          score: Math.round(score * 10) / 10,
+          score,
           category: inferCategory(drink),
           item_name: drink.trim(),
           note: note.trim() || null,
@@ -134,33 +133,12 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           seconds_to_log: Math.round((Date.now() - openedAt.current) / 1000),
         })
 
-        // Slot it into their own ranking with a few "which was better?" questions.
-        const ladder = await getRankLadder(supabase, { user_id: userId, app_id: APP_ID, exclude_review_id: review.id }).catch(() => [])
-        if (ladder.length > 0) {
-          setRanking({
-            ladder,
-            cup: {
-              id: review.id, name: drink.trim(), place: atHome ? "at home" : chosen.name,
-              score: Math.round(score * 10) / 10, photo: imageUrls[0] ?? photoPreview,
-            },
-          })
-          return
-        }
         router.replace(`/review/${review.id}`)
         router.refresh()
       } catch (e) {
         setError(e instanceof Error ? e.message : "Something went wrong — try again.")
       }
     })
-  }
-
-  if (ranking) {
-    return (
-      <RankStep userId={userId} cup={ranking.cup} ladder={ranking.ladder} onDone={() => {
-        router.replace(`/review/${ranking.cup.id}`)
-        router.refresh()
-      }} />
-    )
   }
 
   return (
@@ -219,18 +197,12 @@ export default function ReviewForm({ userId, recentPlaces, initialPlace, initial
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-            <label htmlFor="score" className="t-label">score</label>
-            <span className="t-score" style={{ fontSize: 64, lineHeight: 0.8 }} aria-hidden="true">{formatScore(score)}</span>
+            <span id="score-label" className="t-label">how was it?</span>
+            {score != null && <span className="t-score" style={{ fontSize: 64, lineHeight: 0.8 }} aria-live="polite">{formatScore(score)}</span>}
           </div>
-          <input id="score" type="range" min={0} max={10} step={0.1} value={score}
-            onChange={e => setScore(parseFloat(e.target.value))}
-            className="score-range" style={{ ["--fill" as string]: `${score * 10}%` }}
-            aria-valuetext={`${formatScore(score)} out of 10`} />
-          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--c-mid)" }}>
-            <span>0 · not again</span><span>10 · life-changing</span>
-          </div>
+          <ScorePicker value={score} onChange={setScore} />
         </div>
 
         <fieldset style={{ border: "none", display: "flex", flexDirection: "column", gap: 10 }}>

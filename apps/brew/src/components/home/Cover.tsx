@@ -5,15 +5,6 @@ import { Avatar, Score } from "@/components/ui/Primitives"
 import FollowButton from "@/components/profile/FollowButton"
 import { formatScore, isHomePlace, placeLabel, timeAgo, type Cup } from "@/lib/brew"
 
-export function Masthead({ issue, date }: { issue: number; date: string }) {
-  return (
-    <header style={{ height: 56, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 20px 0" }}>
-      <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 26, letterSpacing: "-0.01em" }}>brew.</span>
-      <span className="t-label" style={{ letterSpacing: "0.16em" }}>no. {issue} — {date}</span>
-    </header>
-  )
-}
-
 const COVER_CAPTION = { today: "cup of the day", week: "cup of the week", earlier: "from the archive" } as const
 
 /** The featured cup, set like a magazine cover: photo, then caption in ink. */

@@ -62,17 +62,6 @@ export function timeAgo(date: string) {
     .replace(/ days?/, "d").replace(/ months?/, "mo").replace(/ years?/, "y") + " ago"
 }
 
-/** Home is a daily "sip": no. 1 on the day you joined, counting up. */
-export function sipNumber(joinedAt: string | null | undefined, now = new Date()) {
-  if (!joinedAt) return 1
-  const days = Math.floor((now.getTime() - new Date(joinedAt).getTime()) / 86_400_000)
-  return Math.max(1, days + 1)
-}
-
-export function sipDate(now = new Date()) {
-  return now.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }).toLowerCase().replace(",", "")
-}
-
 // ─── Shapes the boba screens read ─────────────────────────────────────────────
 // The shared database package returns loosely-typed rows; these describe what
 // its queries actually select (see REVIEW_CARD_SELECT in @niche/database).

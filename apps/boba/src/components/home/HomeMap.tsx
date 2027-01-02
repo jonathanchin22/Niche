@@ -1,0 +1,83 @@
+"use client"
+
+import { useRouter } from "next/navigation"
+import { createClient } from "@niche/auth/client"
+import {
+  distanceMetres, formatDistance, getCurrentPosition, importFoundPlace, searchPlaces, searchPlacesByName,
+  type CatalogPlace, type FoundPlace, type HomeMarks, type LatLng,
+} from "@niche/database"
+import { MapHome, type HomeCopy } from "@niche/ui/home"
+import type { Bounds } from "@niche/ui/map"
+import { MAP_THEME } from "@/components/map/theme"
+import { BobaCup } from "@/components/ui/Doodles"
+import { APP_ID, isHomePlace } from "@/lib/boba"
+
+const COPY: HomeCopy = {
+  question: "what’s good near you?",
+  find: "find boba near me",
+  search: "search boba",
+  place: ["boba spot", "boba spots"],
+  shop: "shop",
+  log: ["sip", "sips"],
+  logHere: "log a drink here",
+  mark: "pearl",
+}
+
+/** Where the map opens for someone who doesn't share their location. */
+const FALLBACK = { lat: 33.6866, lng: -117.834, name: "Irvine" }
+
+const isQuiet = () => false
+
+async function load(bounds: Bounds, from: LatLng, signal: AbortSignal) {
+  const params = new URLSearchParams({
+    bounds: [bounds.west, bounds.south, bounds.east, bounds.north].map(n => n.toFixed(5)).join(","),
+    from: `${from.lat.toFixed(5)},${from.lng.toFixed(5)}`,
+  })
+  const res = await fetch(`/api/places/bbox?${params}`, { signal })
+  if (!res.ok) throw new Error(String(res.status))
+  const body: { places: CatalogPlace[]; total: number } = await res.json()
+  return body
+}
+
+async function find(query: string, from: LatLng | null, signal: AbortSignal) {
+  const [ours, onMap] = await Promise.all([
+    searchPlaces(createClient(), { app_id: APP_ID, query }).catch(() => []),
+    query.length >= 3 ? searchPlacesByName(query, from, { signal }).catch(() => []) : [],
+  ])
+  const known = ours.filter(p => !isHomePlace(p)).map((p): CatalogPlace => {
+    const at = { lat: Number(p.lat), lng: Number(p.lng) }
+    return {
+      id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", ...at,
+      google_place_id: p.google_place_id ?? null, cover_image_url: p.cover_image_url ?? null,
+      avg_score: p.avg_score == null ? null : Number(p.avg_score), review_count: Number(p.review_count ?? 0),
+      kind: null, descriptors: [], distance_m: from ? distanceMetres(from, at) : 0,
+    }
+  })
+  const ids = new Set(ours.map(p => p.google_place_id).filter(Boolean))
+  return {
+    known,
+    found: onMap.filter(p => !ids.has(p.google_place_id)).map(item => ({
+      key: item.google_place_id, name: item.name, item,
+      detail: [item.address || item.city, formatDistance(item.distance)].filter(Boolean).join(" · ") || "no sips yet",
+    })),
+  }
+}
+
+/** boba's home: the map (see @niche/ui/home), with boba's words, colours and data. */
+export default function HomeMap({ signedIn, marks }: { signedIn: boolean; marks: HomeMarks }) {
+  const router = useRouter()
+  const openFound = async (place: FoundPlace) => {
+    const id = await importFoundPlace(createClient(), { app_id: APP_ID, place }).catch(() => null)
+    if (id) router.push(`/place/${id}`)
+  }
+  return (
+    <MapHome<CatalogPlace, FoundPlace>
+      storageKey="boba:home" copy={COPY} theme={MAP_THEME} cup={<BobaCup size={56} />}
+      signedIn={signedIn} signInHref="/auth/login"
+      words={marks.words} friendPlaceIds={marks.friendPlaceIds} savedPlaceIds={marks.savedPlaceIds} isQuiet={isQuiet}
+      locate={getCurrentPosition} load={load} find={find} openFound={openFound}
+      addHref={name => `/log?cafe=${encodeURIComponent(name)}`} logHref={p => `/log?place=${p.id}`} onOpen={href => router.push(href)}
+      fallback={FALLBACK} more={{ href: "/explore", label: "browse by drink, and your firsts" }}
+    />
+  )
+}

@@ -1,8 +1,9 @@
 import Link from "next/link"
 import { getServerSession } from "@niche/auth/server"
-import { getActivity, getSuggestedPeople, type ActivityItem } from "@niche/database"
+import { getActivity, getHomeFeed, getSuggestedPeople, type ActivityItem } from "@niche/database"
 import AppShell from "@/components/ui/AppShell"
 import { Avatar, PageTitle, SectionHeading } from "@/components/ui/Primitives"
+import { Community, CoverStory, Feed } from "@/components/home/Cover"
 import FollowButton from "@/components/profile/FollowButton"
 import { APP_ID, isHomePlace, timeAgo } from "@/lib/brew"
 import PeopleSearch from "./PeopleSearch"
@@ -25,15 +26,47 @@ export default async function FriendsPage() {
   const { supabase, user } = await getServerSession()
   if (!user) return null
 
-  const [activity, suggestions] = await Promise.all([
+  const [feed, activity, suggestions] = await Promise.all([
+    getHomeFeed(supabase, { user_id: user.id, app_id: APP_ID }),
     getActivity(supabase, { user_id: user.id, app_id: APP_ID }).catch(() => []),
     getSuggestedPeople(supabase, { user_id: user.id, app_id: APP_ID }).catch(() => []),
   ])
+
+  const people = (
+    <>
+      {suggestions.length > 0 && (
+        <>
+          <SectionHeading aside={<span className="t-label">one tap to follow</span>}>people you might know</SectionHeading>
+          <section style={{ padding: "0 24px" }}>
+            {suggestions.map(p => (
+              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: "1px solid var(--c-rule)" }}>
+                <Link href={`/profile/${p.username}`} style={{ display: "flex", alignItems: "center", gap: 12, flexGrow: 1, minWidth: 0 }}>
+                  <Avatar user={p} size={36} />
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span style={{ fontSize: 15, fontWeight: 500 }}>{p.username}</span>
+                    <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{p.reason}</span>
+                  </span>
+                </Link>
+                <FollowButton viewerId={user.id} targetId={p.id} initialFollowing={false} size="sm" />
+              </div>
+            ))}
+          </section>
+        </>
+      )}
+    </>
+  )
 
   return (
     <AppShell>
       <PageTitle>friends</PageTitle>
       <PeopleSearch viewerId={user.id} />
+
+      {feed.cover ? (
+        <div style={{ paddingTop: 20 }}>
+          <CoverStory review={feed.cover} when={feed.coverWhen} />
+          <Feed reviews={feed.entries} />
+        </div>
+      ) : people}
 
       <SectionHeading>lately</SectionHeading>
       <section style={{ padding: "0 24px" }}>
@@ -60,25 +93,9 @@ export default async function FriendsPage() {
         })}
       </section>
 
-      {suggestions.length > 0 && (
-        <>
-          <SectionHeading aside={<span className="t-label">one tap to follow</span>}>people you might know</SectionHeading>
-          <section style={{ padding: "0 24px" }}>
-            {suggestions.map(p => (
-              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: "1px solid var(--c-rule)" }}>
-                <Link href={`/profile/${p.username}`} style={{ display: "flex", alignItems: "center", gap: 12, flexGrow: 1, minWidth: 0 }}>
-                  <Avatar user={p} size={36} />
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <span style={{ fontSize: 15, fontWeight: 500 }}>{p.username}</span>
-                    <span style={{ fontSize: 12, color: "var(--c-mid)" }}>{p.reason}</span>
-                  </span>
-                </Link>
-                <FollowButton viewerId={user.id} targetId={p.id} initialFollowing={false} size="sm" />
-              </div>
-            ))}
-          </section>
-        </>
-      )}
+      {feed.cover && people}
+
+      <Community reviews={feed.community.slice(0, feed.entries.length >= 12 ? 4 : 12)} viewerId={user.id} first={!feed.cover} />
     </AppShell>
   )
 }

@@ -29,14 +29,21 @@ const OVERPASS = "https://overpass-api.de/api/interpreter"
 // Chains and words that mark a bubble tea shop mapped as a plain café or takeaway.
 export const BOBA_NAMES = "boba|bubble|milk ?tea|tea ?house|chatime|gong ?cha|kung ?fu tea|tiger ?sugar|sharetea|coco (fresh|bubble|tea)|yi ?fang|7 ?leaves|machi|presotea|happy ?lemon|tp ?tea|xing ?fu|auntea|sunright|teazzi|teaspoon|wushiland|the alley|heytea|chagee|molly ?tea|lollicup|tastea|omomo|bambu|macu|cha for tea|jam jam tea|ding tea|bober tea|it'?s boba|quickly|feng cha|ten ren|boba square"
 
+/**
+ * The OpenStreetMap features that might be cafés (or bubble tea shops) in an
+ * area: `area` is an Overpass filter such as "(around:1500,lat,lng)" or a
+ * bounding box "(south,west,north,east)".
+ */
+export function overpassFilters(kind: NearbyKind, area: string) {
+  return kind === "cafe"
+    ? `nwr["amenity"="cafe"]${area};`
+    : `nwr["cuisine"~"bubble_tea",i]${area};
+       nwr["shop"="tea"]${area};
+       nwr["amenity"~"^(cafe|fast_food|restaurant)$"]["name"~"${BOBA_NAMES}",i]${area};`
+}
+
 export function overpassQuery(kind: NearbyKind, { lat, lng }: LatLng, radius: number) {
-  const around = `(around:${radius},${lat},${lng})`
-  const body = kind === "cafe"
-    ? `nwr["amenity"="cafe"]${around};`
-    : `nwr["cuisine"~"bubble_tea",i]${around};
-       nwr["shop"="tea"]${around};
-       nwr["amenity"~"^(cafe|fast_food|restaurant)$"]["name"~"${BOBA_NAMES}",i]${around};`
-  return `[out:json][timeout:12];(${body});out tags center 80;`
+  return `[out:json][timeout:12];(${overpassFilters(kind, `(around:${radius},${lat},${lng})`)});out tags center 80;`
 }
 
 /** Great-circle distance in metres. */

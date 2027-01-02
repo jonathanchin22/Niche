@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
+/** The map home and the cafés on it: anyone can look around before joining. */
+const OPEN_TO_ALL = ["/", "/api/places/bbox"]
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -27,7 +30,7 @@ export async function middleware(request: NextRequest) {
   const user = data?.claims?.sub ? data.claims : null
 
   const isAuthRoute = request.nextUrl.pathname.startsWith("/auth")
-  const isPublicRoute = isAuthRoute || ["/privacy", "/terms", "/credits"].includes(request.nextUrl.pathname)
+  const isPublicRoute = isAuthRoute || [...OPEN_TO_ALL, "/privacy", "/terms", "/credits"].includes(request.nextUrl.pathname)
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()
