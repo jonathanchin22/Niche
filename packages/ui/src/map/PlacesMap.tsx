@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import "./places-map.css"
@@ -19,7 +19,7 @@ export interface MapPin { id: string; name: string; lat: number; lng: number; sc
   quote?: string
   /** Drawn small and faint until someone reviews it (big chains). */
   quiet?: boolean
-  /** Calls you over, with these few words: a slow wave around it, and a pointer at the map's edge while it's out of view. One pin at most. */
+  /** Calls you over, with these few words: a slow wave around it or, while it's out of view, rolling in from that edge of the map with a pointer. One pin at most. */
   callout?: string
 }
 
@@ -87,6 +87,8 @@ const MARK_RADIUS_PX = 11
 /** The best places on screen send out rings: this good, and at most this many. */
 const GLOW_FROM = 8
 const GLOW_MAX = 5
+/** Half the width the pointer's words may need. */
+const EDGE_WORDS_PX = 50
 /** From here in, every place is shown on its own (some share a building). */
 const CLUSTER_MAX_ZOOM = 17
 
@@ -329,6 +331,8 @@ export default function PlacesMap({
     if (!at) return
     el.style.transform = `translate(${at.x}px, ${at.y}px)`
     el.style.setProperty("--pm-aim", `${at.angle}deg`)
+    // Its words stay on the screen when it's hard against a side.
+    el.style.setProperty("--pm-shift", `${Math.min(Math.max(at.x, EDGE_WORDS_PX), right - EDGE_WORDS_PX) - at.x}px`)
   }
 
   /** While the map moves: at most every 120 ms. */
@@ -608,6 +612,7 @@ export default function PlacesMap({
   const goToCalling = () => {
     const map = mapRef.current
     if (!map || !calling) return
+    opening.current?.end()
     map.stop()
     map.once("moveend", () => {
       if (map.getBounds().contains([calling.lng, calling.lat])) latest.current.onSelect?.(calling.id)
@@ -623,10 +628,12 @@ export default function PlacesMap({
   return (
     <div role="region" aria-label={regionLabel} style={{ position: "relative", height, borderRadius, overflow: "hidden", background: theme.background }}>
       <div ref={container} style={{ position: "absolute", inset: 0 }} />
-      {calling && ready && !intro && (
+      {calling && ready && (
         <button ref={pointer} type="button" hidden className="pm-edge" onClick={goToCalling} aria-label={`${calling.callout} ${calling.name}, off the map. Go there`}
           style={{ color: theme.pinActive ?? theme.pin }}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+          <span className="pm-wave" aria-hidden="true"><i /><i /><i /></span>
+          <b aria-hidden="true" style={{ color: theme.name ?? theme.label, "--pm-halo": theme.halo } as CSSProperties}>{calling.callout}</b>
         </button>
       )}
       {showMe && ready && !intro && (
