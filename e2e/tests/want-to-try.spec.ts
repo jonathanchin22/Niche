@@ -18,9 +18,11 @@ test("put a café on your list from the map, find it in your profile, and take i
   await expect(card.getByRole("button", { name: "on your list" })).toBeEnabled()
 
   // From a fresh start somewhere else, the filter still finds it.
+  // Leave first: the map remembers where it is until you do.
+  await page.goto("/privacy")
   await page.evaluate(() => sessionStorage.clear())
   await page.goto("/")
-  await page.getByRole("button", { name: "skip" }).click({ timeout: 8_000 }).catch(() => {})
+  await page.getByRole("button", { name: "skip" }).click()
   await filter.click()
   await expect(page.getByText("Nothing from your list in view.")).toBeVisible()
 
