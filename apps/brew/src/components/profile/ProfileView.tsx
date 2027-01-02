@@ -66,9 +66,9 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
         <span style={{ textAlign: "center", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile.username}</span>
         {isOwn ? (
           <Link href="/settings" aria-label="Settings" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="10" r="2.6" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M10 1.8 V4.2M10 15.8 V18.2M1.8 10 H4.2M15.8 10 H18.2M4.2 4.2 L5.9 5.9M14.1 14.1 L15.8 15.8M4.2 15.8 L5.9 14.1M14.1 5.9 L15.8 4.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10.3 5.1 L10.5 2.5 L13.5 2.5 L13.7 5.1 L15.7 5.9 L17.6 4.2 L19.8 6.4 L18.1 8.3 L18.9 10.3 L21.5 10.5 L21.5 13.5 L18.9 13.7 L18.1 15.7 L19.8 17.6 L17.6 19.8 L15.7 18.1 L13.7 18.9 L13.5 21.5 L10.5 21.5 L10.3 18.9 L8.3 18.1 L6.4 19.8 L4.2 17.6 L5.9 15.7 L5.1 13.7 L2.5 13.5 L2.5 10.5 L5.1 10.3 L5.9 8.3 L4.2 6.4 L6.4 4.2 L8.3 5.9 Z" />
+              <circle cx="12" cy="12" r="3.1" />
             </svg>
           </Link>
         ) : (
