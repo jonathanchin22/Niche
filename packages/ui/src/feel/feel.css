@@ -16,6 +16,10 @@ main a[href]:not(.btn):active { opacity: .6; }
 .pop { animation: feel-pop .36s cubic-bezier(.3, 1.7, .5, 1); }
 .rise { animation: feel-rise .28s cubic-bezier(.2, .9, .3, 1) backwards; }
 
+/* Photos side by side, one per swipe. */
+.swipe { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.swipe::-webkit-scrollbar { display: none; }
+
 /* Photos fade in over their tint instead of snapping. */
 .fade-photo { transition: opacity .3s ease-out; }
 .fade-photo[data-waiting] { opacity: 0; }

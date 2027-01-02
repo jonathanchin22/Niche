@@ -1,7 +1,7 @@
 // A tiny Supabase stand-in for end-to-end tests:
 //   /auth/v1/user     → the user named in the bearer JWT (tests mint the JWT)
 //   /auth/v1/logout   → 204
-//   /storage/v1/...   → empty listings / no-op deletes (tests don't upload)
+//   /storage/v1/...   → photos kept in memory; empty listings
 //   /rest/v1/...      → proxied to PostgREST, which verifies the JWT itself
 //   /overpass/...     → a fixed set of cafés (overpass-fixture.json), so area
 //                       seeding is deterministic; counts requests at /overpass/_count
@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs"
 
 const PORT = Number(process.env.FAKE_SUPABASE_PORT ?? 54399)
 let overpassHits = 0
+const stored = new Map()
 const POSTGREST = new URL(process.env.POSTGREST_URL ?? "http://localhost:3999")
 
 function cors(req, res) {
@@ -43,6 +44,31 @@ http.createServer((req, res) => {
   if (req.url.startsWith("/auth/v1/token")) return json(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" })
   if (req.url.startsWith("/auth/v1/recover")) return json(res, 200, {})
   if (req.url.startsWith("/auth/v1/logout")) { res.writeHead(204); return res.end() }
+  if (req.url.startsWith("/storage/v1/object/public/")) {
+    const photo = stored.get(decodeURIComponent(req.url.slice("/storage/v1/object/public/".length)))
+    if (!photo) return json(res, 404, {})
+    res.writeHead(200, { "content-type": "image/jpeg" })
+    return res.end(photo)
+  }
+  if (req.method === "POST" && /^\/storage\/v1\/object\/review-images\//.test(req.url)) {
+    const key = decodeURIComponent(req.url.slice("/storage/v1/object/".length))
+    const parts = []
+    req.on("data", d => parts.push(d)).on("end", async () => {
+      const form = await new Response(Buffer.concat(parts), { headers: { "content-type": req.headers["content-type"] } }).formData()
+      const file = [...form.values()].find(v => typeof v !== "string")
+      stored.set(key, Buffer.from(await file.arrayBuffer()))
+      json(res, 200, { Key: key, Id: key })
+    })
+    return
+  }
+  if (req.method === "DELETE" && req.url.startsWith("/storage/v1/object/review-images")) {
+    let body = ""
+    req.on("data", d => { body += d }).on("end", () => {
+      for (const path of JSON.parse(body).prefixes) stored.delete(`review-images/${path}`)
+      json(res, 200, [])
+    })
+    return
+  }
   if (req.url.startsWith("/storage/v1/")) return json(res, 200, [])
   if (req.url.startsWith("/overpass/_count")) return json(res, 200, { count: overpassHits })
   if (req.url.startsWith("/overpass")) {
