@@ -42,6 +42,7 @@ export interface Place {
   address: string
   city: string
   state: string
+  /** ISO 3166-1 code ("US", "CA"), or "" when nobody has said. Never assume one. */
   country: string
   lat: number
   lng: number
@@ -52,7 +53,7 @@ export interface Place {
   avg_score: number | null
   review_count: number
   // Catalog (migration 012): where it came from and what kind of place it is
-  source?: "user" | "osm"
+  source?: "user" | "osm" | "overture"
   kind?: "specialty" | "chain" | "casual" | "other" | null
   descriptors?: string[]
   relevant?: boolean

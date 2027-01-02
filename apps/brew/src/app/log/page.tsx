@@ -8,9 +8,9 @@ import { APP_ID, isHomePlace, type Cup } from "@/lib/brew"
 
 export const metadata: Metadata = { title: "a new cup" }
 
-function toRecent(p: Pick<Place, "id" | "name" | "address" | "city" | "state" | "lat" | "lng" | "google_place_id">): RecentPlace {
+function toRecent(p: Pick<Place, "id" | "name" | "address" | "city" | "state" | "country" | "lat" | "lng" | "google_place_id">): RecentPlace {
   return {
-    id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", state: p.state ?? "",
+    id: p.id, name: p.name, address: p.address ?? "", city: p.city ?? "", state: p.state ?? "", country: p.country ?? "",
     lat: Number(p.lat ?? 0), lng: Number(p.lng ?? 0), google_place_id: p.google_place_id ?? null,
   }
 }

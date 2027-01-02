@@ -1,6 +1,6 @@
 // The pure parts of the regional place import (scripts/places/import.mjs):
 // which places count, in which region, and how rows are shaped for
-// import_places() (migration 015). Classification is the app's own
+// import_places() (migration 019). Classification is the app's own
 // (packages/database/src/catalog.ts), so imported places are judged exactly
 // like places seeded on demand.
 
@@ -8,54 +8,53 @@ import { importTs } from "../lib/import-ts.mjs"
 
 const catalog = await importTs(new URL("../../packages/database/src/catalog.ts", import.meta.url).pathname)
 const nearby = await importTs(new URL("../../packages/database/src/nearby.ts", import.meta.url).pathname)
-export const { classifyOsmPlace, toImportRow } = catalog
+export const { cellFor, classifyOsmPlace, toImportRow } = catalog
 const { overpassFilters, BOBA_NAMES } = nearby
-const { BOBA_CHAINS } = catalog
+const { BOBA_CHAINS, overpassFailed } = catalog
 
 export const APPS = /** @type {const} */ ({ brew: "cafe", boba: "boba" })
 
-/** Regions the Action can import. A box is west, south, east, north. */
-export const REGIONS = {
-  // Los Angeles, Orange County, the Inland Empire and San Diego.
-  // Cells are marked seeded from 32.6° N: further south, the box takes in the
-  // border strip, where on-demand seeding keeps working.
-  socal: {
-    label: "Southern California",
-    box: { west: -119.0, south: 32.5, east: -116.0, north: 34.85 },
-    seedBox: { west: -119.0, south: 32.6, east: -116.0, north: 34.85 },
-  },
-  // Orange County alone (the first region imported, migration 014).
-  oc: { label: "Orange County", box: { west: -118.13, south: 33.38, east: -117.41, north: 33.95 } },
+/** Every state and province the import covers, by ISO 3166-2 code. */
+export const SUBDIVISIONS = {
+  CA: ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"],
+  US: [
+    "AK", "AL", "AR", "AZ", "CA", "CO", "CT", "DC", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS",
+    "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY",
+  ],
 }
 
 /**
- * False for points south of the US–Mexico border (Tijuana, Tecate), which a
- * Southern California box takes in. The border runs from the Pacific at
- * 32.534° N, rising about 0.0765° per degree east; that line is within a few
- * hundred metres of the real one as far east as Calexico.
+ * The states and provinces a region name stands for: "US-CA" or "CA-ON" for
+ * one, "US" or "CA" for a whole country, or several with commas.
  */
-export function inUS(lat, lng) {
-  if (lng < -117.13) return true
-  return lat >= 32.534 + (lng + 117.13) * 0.0765
-}
-
-export const inBox = (box, lat, lng) => lat >= box.south && lat <= box.north && lng >= box.west && lng <= box.east
-
-/** A box cut into tiles of `step` degrees (the last row and column may be smaller). */
-export function tiles(box, step) {
-  const out = []
-  for (let s = box.south; s < box.north; s = +(s + step).toFixed(6)) {
-    for (let w = box.west; w < box.east; w = +(w + step).toFixed(6)) {
-      out.push({ west: w, south: s, east: Math.min(+(w + step).toFixed(6), box.east), north: Math.min(+(s + step).toFixed(6), box.north) })
-    }
+export function parseRegion(name) {
+  const found = new Map()
+  for (const part of name.toUpperCase().split(",").map(p => p.trim())) {
+    const [country, state] = part.split("-")
+    const states = Object.hasOwn(SUBDIVISIONS, country) ? SUBDIVISIONS[country] : []
+    const chosen = part === country ? states : states.filter(s => part === `${country}-${s}`)
+    if (!chosen.length) throw new Error(`unknown region "${part}": use US, CA, or a code such as US-CA or CA-ON`)
+    for (const s of chosen) found.set(`${country}-${s}`, { country, state: s })
   }
-  return out
+  return [...found.values()]
 }
 
-/** One Overpass query for every café and bubble tea candidate in a tile, for both apps. */
-export function overpassTileQuery(tile) {
-  const area = `(${tile.south},${tile.west},${tile.north},${tile.east})`
-  return `[out:json][timeout:180];(${overpassFilters("cafe", area)}${overpassFilters("boba", area)});out tags center;`
+/**
+ * Every café and bubble tea candidate in a state or province, for both apps.
+ * The boundary itself is in the answer: without it, an unknown area would look
+ * like a place with no cafés.
+ */
+export function overpassRegionQuery({ country, state }) {
+  const area = "(area.region)"
+  return `[out:json][timeout:600][maxsize:1073741824];area["ISO3166-2"="${country}-${state}"]->.region;.region out tags;(${overpassFilters("cafe", area)}${overpassFilters("boba", area)});out tags center;`
+}
+
+/** The features in an answer to overpassRegionQuery(), marked with where they are. Throws if it's incomplete. */
+export function regionFeatures(json, { country, state }) {
+  const elements = json.elements ?? []
+  if (overpassFailed(json)) throw new Error(json.remark)
+  if (!elements.some(el => el.type === "area")) throw new Error(`OpenStreetMap has no boundary for ${country}-${state}`)
+  return elements.filter(el => el.type !== "area").map(el => ({ ...el, country, state }))
 }
 
 /** Names Overture should also be searched by (any category): boba names and chains. */
@@ -99,19 +98,18 @@ export function dedupe(places, within = 60) {
 }
 
 /** Rows as import_places() takes them. */
-export const asRow = p => [p.id, p.name, p.address, p.city, p.state, p.lat, p.lng, p.kind, p.descriptors]
+export const asRow = p => [p.id, p.name, p.address, p.city, p.state, p.lat, p.lng, p.kind, p.descriptors, p.country]
 
-/** OpenStreetMap features → this app's relevant places inside the region. */
-export function osmPlaces(app, elements, box) {
+/** OpenStreetMap features (from regionFeatures()) → this app's relevant places. */
+export function osmPlaces(app, elements) {
   const seen = new Set()
   const places = []
   for (const el of elements) {
-    const row = toImportRow(APPS[app], el)
+    const row = toImportRow(APPS[app], el, el.country)
     if (!row || !row.relevant || seen.has(row.osm_id)) continue
-    if (!inBox(box, row.lat, row.lng) || !inUS(row.lat, row.lng)) continue
     seen.add(row.osm_id)
     places.push({
-      id: row.osm_id, name: row.name.trim().slice(0, 120), address: row.address, city: row.city, state: row.state,
+      id: row.osm_id, name: row.name.trim().slice(0, 120), address: row.address, city: row.city, state: el.state, country: row.country,
       lat: +Number(row.lat).toFixed(6), lng: +Number(row.lng).toFixed(6), kind: row.kind, descriptors: row.descriptors,
     })
   }
@@ -125,14 +123,22 @@ const COFFEE = new Set(["coffee_shop", "cafe", "coffee_roastery", "espresso_bar"
 // Overture's café categories are noisy (diners, a laundromat, a jeans shop…).
 // Coffee places need a coffee word in the name, or be a very confident
 // coffee_shop/roastery listing, or a known chain (the classifier's call).
-const COFFEE_WORDS = /coff|koff|\bcaf|kafe|caff|espresso|roast|brew|bean|java|latte|kopi|grind|barista|perk|cuppa|\bcup\b|\bmugs?\b|drip|c[aà] ?ph[eê]|matcha/i
+const COFFEE_WORDS = /coff|torr[eé]f|br[uû]lerie|koff|\bcaf|kafe|caff|espresso|roast|brew|bean|java|latte|kopi|grind|barista|perk|cuppa|\bcup\b|\bmugs?\b|drip|c[aà] ?ph[eê]|matcha/i
 const NOT_A_CAFE = /hard rock|mimi'?s caf|eat chow|urbane caf|blueberry hill|^warner$|diner|grill|chicken|burger|pizza|taco|barber|laund|jeans|fajas|cowork|dining services|mcdonald|farmer bros|coffee service|international|catering|market\b/i
+
+// Any kind of food or drink place may be a boba shop listed loosely; nothing else is, whatever its
+// name ("boba" is in Rabobank and Soboba Casino).
+const SERVES_DRINKS = /food|beverage|cafe|coffee|tea|dessert|juice|smoothie|ice_cream|yogurt|bakery|donut|restaurant|snack|candy/
+// The Alley and Bambu are also bars, steakhouses and burger places.
+const NOT_BOBA = /steak|grill|burger|barbecue|bar_and|equipment|supplies/
+// Plenty of traditional tea rooms are called a tea house, so that alone isn't a boba name.
+const BOBA_NAME = new RegExp(`${BOBA_NAMES.split("|").filter(n => n !== "tea ?house").join("|")}|${BOBA_CHAINS.source}`, "i")
 
 /**
  * An Overture place as the OSM tags the classifier understands, or null when
- * it can't be this app's kind of place. For boba, any category counts if the
- * name says boba (tea shops listed as juice bars, dessert shops or
- * restaurants); restaurants are held to the classifier's stricter rule.
+ * it can't be this app's kind of place. For boba, any food or drink category
+ * counts if the name says boba (tea shops listed as juice bars, dessert shops
+ * or restaurants); restaurants are held to the classifier's stricter rule.
  */
 export function overtureTags(p, app) {
   const tags = { name: p.name, amenity: /restaurant/.test(p.category ?? "") ? "restaurant" : "cafe" }
@@ -140,15 +146,25 @@ export function overtureTags(p, app) {
   if (p.category === "coffee_roastery") tags.craft = "roaster"
   if (p.category === "bubble_tea_shop" || (p.alternates ?? []).includes("bubble_tea_shop")) tags.cuisine = "bubble_tea"
   if (app === "brew" && !COFFEE.has(p.category)) return null
+  if (app === "boba" && !tags.cuisine && !(SERVES_DRINKS.test(p.category ?? "") && !NOT_BOBA.test(p.category) && BOBA_NAME.test(p.name))) return null
   return tags
 }
 
-/** Overture places → this app's relevant places inside the region, surest listing first. */
-export function overturePlaces(app, all, box) {
+/** An Overture listing's state or province as its bare code: releases have written both "CA" and "US-CA". */
+const overtureState = p => (p.state ?? "").toUpperCase().replace(new RegExp(`^${p.country}-`), "")
+
+/**
+ * Overture places → this app's relevant places in these states and provinces,
+ * surest listing first. A listing with no state counts when its whole country
+ * is being imported.
+ */
+export function overturePlaces(app, all, regions) {
   const places = []
+  const wanted = new Set(regions.map(r => `${r.country}-${r.state}`))
+  const whole = new Set(Object.keys(SUBDIVISIONS).filter(c => SUBDIVISIONS[c].every(s => wanted.has(`${c}-${s}`))))
   const usable = all
     .filter(p => p.name && p.confidence >= MIN_CONFIDENCE && p.operating_status !== "permanently_closed")
-    .filter(p => (p.country ?? "US") === "US" && inBox(box, Number(p.lat), Number(p.lng)) && inUS(Number(p.lat), Number(p.lng)))
+    .filter(p => wanted.has(`${p.country}-${overtureState(p)}`) || (!overtureState(p) && whole.has(p.country)))
     .sort((a, b) => b.confidence - a.confidence || String(a.id).localeCompare(String(b.id)))
   for (const p of usable) {
     const tags = overtureTags(p, app)
@@ -165,7 +181,8 @@ export function overturePlaces(app, all, box) {
       name: p.name.trim().slice(0, 120),
       address: (p.address ?? "").trim(),
       city: titleCase(p.city),
-      state: p.state ?? "",
+      state: overtureState(p),
+      country: p.country,
       lat: +Number(p.lat).toFixed(6),
       lng: +Number(p.lng).toFixed(6),
       kind: c.kind,
@@ -186,4 +203,14 @@ export function batches(rows, size = 250) {
   const out = []
   for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size))
   return out
+}
+
+/** How many of these places are in each map cell, as mark_cells_seeded() takes it. */
+export function cellCounts(places) {
+  const counts = {}
+  for (const p of places) {
+    const cell = cellFor(p)
+    counts[cell] = (counts[cell] ?? 0) + 1
+  }
+  return counts
 }

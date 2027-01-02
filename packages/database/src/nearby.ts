@@ -12,6 +12,8 @@ export interface FoundPlace {
   address: string
   city: string
   state: string
+  /** ISO 3166-1 code, or "" when the source doesn't say. */
+  country: string
   lat: number
   lng: number
   google_place_id: string
@@ -29,7 +31,7 @@ export interface LatLng {
 const OVERPASS = "https://overpass-api.de/api/interpreter"
 
 // Chains and words that mark a bubble tea shop mapped as a plain café or takeaway.
-export const BOBA_NAMES = "boba|bubble|milk ?tea|tea ?house|chatime|gong ?cha|kung ?fu tea|tiger ?sugar|sharetea|coco (fresh|bubble|tea)|yi ?fang|7 ?leaves|machi|presotea|happy ?lemon|tp ?tea|xing ?fu|auntea|sunright|teazzi|teaspoon|wushiland|the alley|heytea|chagee|molly ?tea|lollicup|tastea|omomo|bambu|macu|cha for tea|jam jam tea|ding tea|bober tea|it'?s boba|quickly|feng cha|ten ren|boba square"
+export const BOBA_NAMES = "boba|bubble ?tea|bubble.*tea|bubbleology|milk ?tea|tea ?house|chatime|gong ?cha|kung ?fu tea|tiger ?sugar|sharetea|coco (fresh|bubble|tea)|yi ?fang|7 ?leaves|machi ?machi|presotea|happy ?lemon|tp ?tea|xing ?fu|auntea|sunright|teazzi|teaspoon|wushiland|the alley|heytea|chagee|molly ?tea|lollicup|tastea|omomo|bambu|^macu|cha for tea|jam jam tea|ding tea|bober tea|it'?s boba|quickly|feng cha|ten ren|boba square"
 
 /**
  * The OpenStreetMap features that might be cafés (or bubble tea shops) in an
@@ -46,6 +48,11 @@ export function overpassFilters(kind: NearbyKind, area: string) {
 
 export function overpassQuery(kind: NearbyKind, { lat, lng }: LatLng, radius: number) {
   return `[out:json][timeout:12];(${overpassFilters(kind, `(around:${radius},${lat},${lng})`)});out tags center 80;`
+}
+
+/** overpassQuery(), which also answers with the country the point is in (an "area" element). */
+export function overpassSeedQuery(kind: NearbyKind, at: LatLng, radius: number) {
+  return `${overpassQuery(kind, at, radius)}is_in(${at.lat},${at.lng})->.here;area.here["admin_level"="2"]["ISO3166-1"];out tags;`
 }
 
 /** Great-circle distance in metres. */
@@ -124,6 +131,7 @@ export async function findNearbyPlaces(
           address: [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "),
           city: t["addr:city"] ?? "",
           state: t["addr:state"] ?? "",
+          country: "",
           lat, lng,
           google_place_id: `osm_${el.type}_${el.id}`,
           distance: distanceMetres(at, { lat, lng }),
@@ -152,6 +160,9 @@ export async function findNearbyPlaces(
   return top.slice(0, limit)
 }
 
+/** The ISO 3166-1 code in a Nominatim address, which writes it in lower case. */
+const countryCode = (address: { country_code?: string }) => (address.country_code ?? "").toUpperCase()
+
 /** Places matching a typed name, biased towards (not limited to) the user's area. */
 export async function searchPlacesByName(
   query: string,
@@ -178,6 +189,7 @@ export async function searchPlacesByName(
       address: [a.house_number, a.road].filter(Boolean).join(" ") || String(p.display_name).split(",").slice(1, 3).join(",").trim(),
       city: a.city || a.town || a.village || a.suburb || "",
       state: a.state || "",
+      country: countryCode(a),
       lat, lng,
       google_place_id: `osm_${p.osm_type ?? "node"}_${p.osm_id}`,
       distance: near ? distanceMetres(near, { lat, lng }) : undefined,
@@ -186,7 +198,7 @@ export async function searchPlacesByName(
 }
 
 /** Best-effort street address for a point (OpenStreetMap Nominatim). */
-export async function addressAt(lat: number, lng: number): Promise<{ address: string; city: string; state: string } | null> {
+export async function addressAt(lat: number, lng: number): Promise<{ address: string; city: string; state: string; country: string } | null> {
   try {
     const res = await nominatim("reverse", new URLSearchParams({ format: "jsonv2", lat: String(lat), lon: String(lng), zoom: "18", addressdetails: "1" }), AbortSignal.timeout(8000))
     if (!res.ok) return null
@@ -195,6 +207,7 @@ export async function addressAt(lat: number, lng: number): Promise<{ address: st
       address: [a.house_number, a.road].filter(Boolean).join(" "),
       city: a.city ?? a.town ?? a.village ?? a.suburb ?? "",
       state: a.state ?? "",
+      country: countryCode(a),
     }
   } catch {
     return null
