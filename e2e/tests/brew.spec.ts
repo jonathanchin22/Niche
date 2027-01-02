@@ -81,6 +81,35 @@ test("profile tabs switch in place, without reloading the page", async ({ page, 
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true)
 })
 
+test("a newcomer's palate says how many cups it needs", async ({ page, context }) => {
+  await signInAs(context, "newbie")
+  await page.goto("/profile")
+  await page.getByRole("link", { name: /your palate.*log 3 cups to read it/ }).click()
+  await expect(page).toHaveURL(/\/profile\/palate$/)
+  await expect(page.getByRole("heading", { level: 1, name: "still brewing." })).toBeVisible()
+  await expect(page.getByRole("img", { name: "0 of 3 cups logged" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "log a cup" })).toHaveAttribute("href", "/log")
+})
+
+test("your palate reads your cups, and a friend's shows how far they are", async ({ page, context }) => {
+  await signInAs(context, "maya")
+  await page.goto("/profile")
+  await page.getByRole("link", { name: /^your palate/ }).click()
+  await expect(page).toHaveURL(/\/profile\/palate$/)
+  await expect(page.getByRole("heading", { level: 1, name: "still brewing." })).toHaveCount(0)
+  await expect(page.getByText(/Read from your \d+ cups/)).toBeVisible()
+  await expect(page.getByRole("heading", { name: "how you score" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "your no. 1" })).toBeVisible()
+  // Seeded cups carry no tasting notes, so it says how to sharpen it.
+  await expect(page.getByText("No tasting notes yet.", { exact: false })).toBeVisible()
+  await expect(page.getByText("sharper with notes")).toBeVisible()
+
+  // Priya has two cups: not enough to read yet.
+  await page.goto("/profile/priya/palate")
+  await expect(page.getByRole("heading", { level: 1, name: "still brewing." })).toBeVisible()
+  await expect(page.getByText("Priya needs 1 more cup")).toBeVisible()
+})
+
 test("reporting a cup", async ({ page, context }) => {
   await signInAs(context, "maya")
   await page.goto(`/review/${PRIYA_FLAT_WHITE}`)

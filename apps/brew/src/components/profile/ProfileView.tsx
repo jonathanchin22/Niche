@@ -6,6 +6,7 @@ import BackButton from "@/components/ui/BackButton"
 import { SleepyBean } from "@/components/ui/Doodles"
 import { Avatar, CupTile, PlusIcon } from "@/components/ui/Primitives"
 import { APP_ID, formatScore, isHomePlace, type Cup, type CupPlace, type Profile } from "@/lib/brew"
+import { readPalate, type Palate } from "@/lib/palate"
 import type { createServerSupabaseClient } from "@niche/auth/server"
 import FollowButton from "./FollowButton"
 import ProfileTabs, { type ProfileTab } from "./ProfileTabs"
@@ -34,7 +35,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
   ])
   const firstsProgress = firstProgress(firsts)
   const reviews = reviewsPage.data.map(i => i.review).filter(Boolean) as Cup[]
-
+  const palate = readPalate(reviews)
 
   const tabs: { key: ProfileTab; label: string; panel: ReactNode }[] = [
     { key: "cups", label: "cups", panel: (reviews.length === 0
@@ -101,6 +102,7 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
         <h1 style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, marginTop: 12 }}>{profile.display_name}</h1>
         {stats.top_category && <p className="t-meta" style={{ fontSize: 13 }}>{stats.top_category} loyalist</p>}
         {profile.bio && <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>{profile.bio}</p>}
+        {(isOwn || palate.ready) && <PalateLine palate={palate} href={isOwn ? "/profile/palate" : `/profile/${encodeURIComponent(profile.username)}/palate`} isOwn={isOwn} />}
 
         {(firsts > 0 || isOwn) && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
@@ -123,6 +125,27 @@ export default async function ProfileView({ supabase, viewerId, profile, tab, is
 
       <ProfileTabs tabs={tabs} initial={activeTab} base={base} />
     </div>
+  )
+}
+
+/** One line into the palate page: the headline once there's enough to read, progress before that. */
+function PalateLine({ palate, href, isOwn }: { palate: Palate<Cup>; href: string; isOwn: boolean }) {
+  const text = palate.ready
+    ? palate.headline ?? "all over the map"
+    : palate.cups === 0 ? "log 3 cups to read it" : `${palate.toGo} more ${palate.toGo === 1 ? "cup" : "cups"} to read it`
+  return (
+    <Link href={href} style={{
+      marginTop: 10, minHeight: 44, padding: "6px 12px 6px 14px", display: "flex", alignItems: "center", gap: 10,
+      background: "var(--c-paper)", border: "1px solid var(--c-rule)", borderRadius: 2,
+    }}>
+      <span className="t-label" style={{ flexShrink: 0 }}>{isOwn ? "your palate" : "their palate"}</span>
+      <span className="t-title" style={{ fontSize: 18, flexGrow: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontStyle: palate.ready ? "italic" : "normal", color: palate.ready ? "var(--c-ink)" : "var(--c-mid)" }}>
+        {text}
+      </span>
+      <svg width="8" height="14" viewBox="0 0 10 16" fill="none" aria-hidden="true" style={{ flexShrink: 0, color: "var(--c-mid)" }}>
+        <path d="M2 2 L8 8 L2 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Link>
   )
 }
 
