@@ -67,19 +67,73 @@ export interface ScorePin { id: string; x: number; y: number; r: number; score: 
 /** How big a score is drawn: the better the place, the bigger. */
 export const scoreRadius = (score: number) => 18 + Math.min(4, Math.max(0, score - 6)) * 2.75
 
+/** How far a score may be drawn from its real spot: enough to sit beside a neighbour, no more. */
+export const MAX_ROLL_PX = 46
+/** Air between two scores side by side. */
+const BESIDE_PX = 1
+const ANGLES = 24
+
+/** Where the scores are drawn: `at` for those with room, and `folded` for those without, by the one they sit behind. */
+export interface Nestled { at: Map<string, { x: number; y: number }>; folded: Map<string, string[]> }
+
 /**
- * Score pins that would cover a more important one: these shrink until you
- * zoom in. The selected place always keeps its size, then the best scores.
+ * Finds room for every score, like pearls settling in a cup. The best place
+ * stays exactly where it is; one that would cover it rolls to the nearest free
+ * spot beside it. Only when there's none close by does a place fold in behind
+ * its better neighbour. `mustShow` is never folded.
  */
-export function crowdedScores(pins: readonly ScorePin[], selectedId: string | null): Set<string> {
-  const rank = (p: ScorePin) => (p.id === selectedId ? Infinity : p.score)
+export function nestleScores(pins: readonly ScorePin[], mustShow: string | null): Nestled {
+  const byScore = [...pins].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1))
+  const settled = settle(byScore)
+  const missing = mustShow != null && !settled.at.has(mustShow) ? byScore.find(p => p.id === mustShow) : undefined
+  // Moving what you tapped would be jarring, so it only goes first when it would be hidden.
+  return missing ? settle([missing, ...byScore.filter(p => p !== missing)]) : settled
+}
+
+function settle(pins: readonly ScorePin[]): Nestled {
   const kept: ScorePin[] = []
-  const crowded = new Set<string>()
-  for (const p of [...pins].sort((a, b) => rank(b) - rank(a) || (a.id < b.id ? -1 : 1))) {
-    if (kept.some(k => Math.hypot(k.x - p.x, k.y - p.y) < k.r + p.r)) crowded.add(p.id)
-    else kept.push(p)
+  const at: Nestled["at"] = new Map()
+  const folded: Nestled["folded"] = new Map()
+  for (const p of pins) {
+    const near = kept.filter(k => Math.hypot(k.x - p.x, k.y - p.y) < k.r + p.r + MAX_ROLL_PX)
+    const free = (x: number, y: number) => near.every(k => Math.hypot(k.x - x, k.y - y) >= k.r + p.r)
+    let spot = free(p.x, p.y) ? { x: p.x, y: p.y } : null
+    if (!spot) {
+      let best = MAX_ROLL_PX
+      for (const k of near) {
+        // Straight away from the neighbour first: that's the shortest way out.
+        const away = Math.atan2(p.y - k.y, p.x - k.x)
+        for (let i = 0; i < ANGLES; i++) {
+          const a = away + (i * 2 * Math.PI) / ANGLES
+          const x = k.x + Math.cos(a) * (k.r + p.r + BESIDE_PX)
+          const y = k.y + Math.sin(a) * (k.r + p.r + BESIDE_PX)
+          const roll = Math.hypot(x - p.x, y - p.y)
+          if (roll < best - 1e-6 && free(x, y)) { best = roll; spot = { x, y } }
+        }
+      }
+    }
+    if (spot) {
+      kept.push({ ...p, ...spot })
+      at.set(p.id, spot)
+      continue
+    }
+    const host = near.reduce((a, k) => (Math.hypot(k.x - p.x, k.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? k : a))
+    folded.set(host.id, [...(folded.get(host.id) ?? []), p.id])
   }
-  return crowded
+  return { at, folded }
+}
+
+/** Where on a circle's edge a small badge keeps furthest from the others; top right when nothing's near. */
+export function clearEdge(c: { x: number; y: number; r: number }, others: readonly { x: number; y: number; r: number }[]): { x: number; y: number } {
+  let best = { x: 0, y: 0 }
+  let most = -Infinity
+  for (let i = 0; i < 8; i++) {
+    const a = ((i - 1) * Math.PI) / 4
+    const edge = { x: Math.cos(a) * c.r, y: Math.sin(a) * c.r }
+    const room = Math.min(60, ...others.map(o => Math.hypot(o.x - c.x - edge.x, o.y - c.y - edge.y) - o.r))
+    if (room > most + 0.5) { most = room; best = edge }
+  }
+  return best
 }
 
 /** The centre of a set of points (for placing a group's marker). */
