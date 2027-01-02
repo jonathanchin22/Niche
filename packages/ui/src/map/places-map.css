@@ -8,6 +8,18 @@
 /* The best on screen send out rings. */
 .pm-glow::before, .pm-glow::after { content: ""; position: absolute; top: 50%; left: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: currentColor; opacity: 0; pointer-events: none; animation: pm-glow 2.8s ease-out infinite; }
 .pm-glow::after { animation-delay: 1.4s; }
+/* Today's pick: a wide, slow wave that crosses the streets around it, then a rest. Nothing like the small steady rings above. */
+.pm-wave { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.pm-wave i { position: absolute; inset: -240px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, transparent 62%, color-mix(in srgb, currentColor 26%, transparent) 88%, currentColor 97%, transparent 100%); animation: pm-wave 6.5s cubic-bezier(.16, .6, .4, 1) infinite; }
+.pm-wave i:nth-child(2) { --pm-crest: .34; animation-delay: .32s; }
+.pm-wave i:nth-child(3) { --pm-crest: .2; animation-delay: .64s; }
+.pm-calling > button { z-index: 1; animation: pm-thump 6.5s ease-out infinite; }
+.pm-calling > .pm-name { z-index: 2; text-align: center; }
+.pm-tag { display: block; font-size: 11.5px; font-weight: 600; opacity: .78; }
+.pm-edge { position: absolute; top: -23px; left: -23px; z-index: 3; width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.pm-edge[hidden] { display: none; }
+.pm-edge svg { display: block; width: 46px; height: 46px; padding: 11px; border-radius: 50%; background: #fffdf9; box-shadow: 0 0 9px rgba(0, 0, 0, .2); transform: rotate(var(--pm-aim, 0deg)); }
+.pm-edge::before { content: ""; position: absolute; inset: -34px; z-index: -1; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, currentColor 30%, transparent); opacity: .34; animation: pm-beckon 6.5s ease-in-out infinite; }
 /* Names: hidden until there's room, then on the side that has it (names.ts works out the same boxes). */
 .pm-name { position: absolute; top: 50%; left: 50%; visibility: hidden; pointer-events: none; white-space: nowrap; font: 500 11.5px/1.2 var(--font-ui, system-ui); text-shadow: 0 0 2px var(--pm-halo), 0 0 2px var(--pm-halo), 0 0 3px var(--pm-halo), 0 0 4px var(--pm-halo), 0 0 5px var(--pm-halo); }
 .pm-name-rated { font-size: 14.5px; font-weight: 700; }
@@ -29,9 +41,12 @@
 .pm-bubble span { display: block; font: 400 23px/1.05 var(--pm-quote, inherit); }
 .pm-locate { position: absolute; right: 14px; z-index: 2; width: 44px; height: 44px; border-radius: 22px; border: 0; cursor: pointer; background: #fffdf9; box-shadow: 0 2px 9px rgba(0, 0, 0, .16); display: grid; place-items: center; }
 @keyframes pm-glow { from { transform: scale(.7); opacity: .38; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes pm-wave { from { transform: scale(.05); opacity: var(--pm-crest, .6); } 46%, to { transform: scale(1); opacity: 0; } }
+@keyframes pm-thump { 2% { scale: .84; } 6% { scale: 1.18; } 11%, to { scale: 1; } }
+@keyframes pm-beckon { 0%, 46%, to { opacity: .16; transform: scale(.8); } 12% { opacity: .5; transform: scale(1.1); } }
 @keyframes pm-you { to { transform: scale(3); opacity: 0; } }
 @keyframes pm-land { from { transform: scale(0); } }
 @keyframes pm-ring { from { transform: scale(.2); opacity: .5; } to { transform: scale(1); opacity: 0; } }
 @keyframes pm-pop { from { transform: scale(.4); opacity: 0; } }
 @keyframes pm-hush { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pm-landing > button, .pm-landing::before, .pm-bubble > div, .pm-you::before, .pm-glow::before, .pm-glow::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pm-landing > button, .pm-landing::before, .pm-bubble > div, .pm-you::before, .pm-glow::before, .pm-glow::after, .pm-wave i, .pm-calling > button, .pm-edge::before { animation: none; } .pm-wave i:first-child { transform: scale(.24); opacity: .5; } }

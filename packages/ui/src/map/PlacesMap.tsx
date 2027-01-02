@@ -5,6 +5,7 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl"
 import "maplibre-gl/dist/maplibre-gl.css"
 import "./places-map.css"
 import { centroid, clusterPoints, crowdedScores, scoreRadius } from "./cluster"
+import { EDGE_REACH_M, edgePoint } from "./edge"
 import { INTRO_MS, introEase, planIntro } from "./intro"
 import { nameBox, placeNames, shortName, tilesOver, type NamedPin, type Obstacle } from "./names"
 import { TAKEN, TAKEN_PX, buildMapStyle } from "./style"
@@ -18,6 +19,8 @@ export interface MapPin { id: string; name: string; lat: number; lng: number; sc
   quote?: string
   /** Drawn small and faint until someone reviews it (big chains). */
   quiet?: boolean
+  /** Calls you over, with these few words: a slow wave around it, and a pointer at the map's edge while it's out of view. One pin at most. */
+  callout?: string
 }
 
 /** A longitude/latitude box. */
@@ -91,7 +94,7 @@ type Entry =
   | { kind: "pin"; sig: string; marker: Marker; button: HTMLButtonElement; label: HTMLSpanElement; reviewed: boolean }
   | { kind: "group"; sig: string; marker: Marker; button: HTMLButtonElement; at: { lat: number; lng: number }; r: number }
 
-const pinSig = (p: MapPin) => `${p.name}|${p.score ?? ""}|${p.lat}|${p.lng}|${p.quiet ? "q" : ""}`
+const pinSig = (p: MapPin) => `${p.name}|${p.score ?? ""}|${p.lat}|${p.lng}|${p.quiet ? "q" : ""}|${p.callout ?? ""}`
 
 const MARKS = {
   ring: "",
@@ -168,7 +171,19 @@ function pinElement(pin: MapPin, theme: MapTheme) {
       background: theme.halo, border: `2px solid ${theme.dot}`, transition: "transform .15s",
     })
   }
-  const label = nameElement(shortName(pin.name, pin.city), theme, pin.score != null)
+  const label = nameElement(shortName(pin.name, pin.city), theme, pin.score != null || !!pin.callout)
+  if (pin.callout) {
+    const tag = document.createElement("span")
+    tag.className = "pm-tag"
+    tag.textContent = pin.callout
+    label.prepend(tag)
+    const wave = document.createElement("span")
+    wave.className = "pm-wave"
+    wave.style.color = theme.pinActive ?? theme.pin
+    wave.append(...[0, 1, 2].map(() => document.createElement("i")))
+    wrap.classList.add("pm-calling")
+    wrap.append(wave)
+  }
   wrap.append(button, label)
   return { wrap, button, label }
 }
@@ -225,6 +240,8 @@ export default function PlacesMap({
   const youAt = useRef<{ lat: number; lng: number } | null>(null)
   youAt.current = showMe ? { lat: center.lat, lng: center.lng } : null
   const arrangedAt = useRef(0)
+  const pointer = useRef<HTMLButtonElement>(null)
+  const calling = pins.find(p => p.callout)
   const style = useMemo(() => buildMapStyle(theme), [theme])
 
   /**
@@ -248,7 +265,7 @@ export default function PlacesMap({
     const crowded = big ? crowdedScores(scores, chosen) : new Set<string>()
     const { clientWidth: width, clientHeight: height } = map.getContainer()
     const glowing = new Set(big
-      ? scores.filter(p => p.score >= GLOW_FROM && !crowded.has(p.id) && p.x > 0 && p.y > 0 && p.x < width && p.y < height)
+      ? scores.filter(p => p.score >= GLOW_FROM && !byId.get(p.id)?.callout && !crowded.has(p.id) && p.x > 0 && p.y > 0 && p.x < width && p.y < height)
           .sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1)).slice(0, GLOW_MAX).map(p => p.id)
       : [])
 
@@ -271,8 +288,8 @@ export default function PlacesMap({
       const r = rated ? (crowded.has(id) ? TUCKED_RADIUS_PX : big ? scoreRadius(pin.score!) : 14) : pin.quiet ? 5 : big ? MARK_RADIUS_PX : 8
       m.label.style.setProperty("--pm-off", `${r}px`)
       obstacles.push({ x, y, r })
-      if (!opening.current && (selected || rated || zoomNow >= namesFrom)) {
-        named.push({ id, x, y, r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
+      if (!opening.current && (selected || rated || pin.callout || zoomNow >= namesFrom)) {
+        named.push({ id, x, y, r, w: m.label.offsetWidth, h: m.label.offsetHeight, rank: selected ? 0 : pin.callout ? 0.5 : rated ? 11 - pin.score! : pin.quiet ? 30 : 20 })
       }
     }
     for (const m of entries.current.values()) {
@@ -297,6 +314,23 @@ export default function PlacesMap({
     })
   }
 
+  /** Keeps the pointer at the edge of the map aimed at the pin that's calling. */
+  const point = () => {
+    const map = mapRef.current
+    const lib = libRef.current
+    const el = pointer.current
+    if (!map || !el) return
+    const pin = latest.current.pins.find(p => p.callout)
+    const { clientWidth: right, clientHeight: height } = map.getContainer()
+    const at = pin && lib && map.getCenter().distanceTo(new lib.LngLat(pin.lng, pin.lat)) < EDGE_REACH_M
+      ? edgePoint(pixel(map, pin), { left: 0, right, top: latest.current.coveredAbove, bottom: height - latest.current.coveredBelow })
+      : null
+    el.hidden = !at
+    if (!at) return
+    el.style.transform = `translate(${at.x}px, ${at.y}px)`
+    el.style.setProperty("--pm-aim", `${at.angle}deg`)
+  }
+
   /** While the map moves: at most every 120 ms. */
   const arrangeSoon = () => {
     const now = performance.now()
@@ -315,7 +349,7 @@ export default function PlacesMap({
     const grouping = map.getZoom() < CLUSTER_MAX_ZOOM
     const { singles, clusters } = opening.current ? { singles: opening.current.ids, clusters: [] } : grouping
       ? clusterPoints(all.map(p => {
-          return { id: p.id, ...pixel(map, p), pinned: p.score != null || p.id === selectedRef.current }
+          return { id: p.id, ...pixel(map, p), pinned: p.score != null || !!p.callout || p.id === selectedRef.current }
         }), t.mark && t.mark !== "ring" ? MARK_CLUSTER_RADIUS_PX : CLUSTER_RADIUS_PX)
       : { singles: all.map(p => p.id), clusters: [] }
 
@@ -409,6 +443,7 @@ export default function PlacesMap({
       map.once("load", arrange)
       map.on("moveend", settled)
       map.on("move", arrangeSoon)
+      map.on("move", point)
       // Tapping empty map closes the preview.
       map.on("click", e => {
         if ((e.originalEvent.target as Element | null)?.closest?.(".maplibregl-marker")) return
@@ -450,6 +485,12 @@ export default function PlacesMap({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- syncMarkers reads the latest pins itself
   }, [pins, ready])
+
+  // Aim the pointer again when what it points at, or the room it has, changes.
+  useEffect(() => {
+    if (ready) point()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- point reads the latest pins itself
+  }, [calling?.id, ready, intro, coveredAbove, coveredBelow])
 
   // The opening. Runs once, when it's asked for and the map is up.
   useEffect(() => {
@@ -563,6 +604,17 @@ export default function PlacesMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- moves only when asked to
   }, [focus, ready])
 
+  /** Flies to the pin that's calling, and picks it on arrival (unless you've taken the map elsewhere on the way). */
+  const goToCalling = () => {
+    const map = mapRef.current
+    if (!map || !calling) return
+    map.stop()
+    map.once("moveend", () => {
+      if (map.getBounds().contains([calling.lng, calling.lat])) latest.current.onSelect?.(calling.id)
+    })
+    map.flyTo({ center: [calling.lng, calling.lat], zoom: Math.max(map.getZoom(), 14), duration: 1800, padding: { top: 0, left: 0, right: 0, bottom: coveredBelow } })
+  }
+
   const backToYou = () => {
     const map = mapRef.current
     if (map) map.easeTo({ center: [center.lng, center.lat], zoom: bare ? map.getZoom() : Math.max(map.getZoom(), zoom), duration: 400 })
@@ -571,6 +623,12 @@ export default function PlacesMap({
   return (
     <div role="region" aria-label={regionLabel} style={{ position: "relative", height, borderRadius, overflow: "hidden", background: theme.background }}>
       <div ref={container} style={{ position: "absolute", inset: 0 }} />
+      {calling && ready && !intro && (
+        <button ref={pointer} type="button" hidden className="pm-edge" onClick={goToCalling} aria-label={`${calling.callout} ${calling.name}, off the map. Go there`}
+          style={{ color: theme.pinActive ?? theme.pin }}>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+        </button>
+      )}
       {showMe && ready && !intro && (
         <button type="button" aria-label="Back to where you are" onClick={backToYou} className={bare ? "pm-locate" : undefined}
           style={bare ? { bottom: coveredBelow + 12 } : {
