@@ -54,6 +54,17 @@ test("quiet menu", async ({ browser }) => {
   for (let i = 0; i < b.length; i += 3000) console.log(`IMG|${APP}_menu|${b.slice(i, i + 3000)}`)
 })
 
+test("drink page photos", async ({ browser }) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }); await signInAs(c, "maya"); const page = await c.newPage()
+  const put = async (n: string) => { const b = (await page.screenshot({ type: "jpeg", quality: 84 })).toString("base64"); for (let i = 0; i < b.length; i += 3000) console.log(`IMG|${APP}_${n}|${b.slice(i, i + 3000)}`) }
+  const f = ["boba", "brew"].map(a => `../apps/${a}/public/img/signin.jpg`)
+  await page.goto(BASE + "/log"); await page.getByLabel("Add photos").setInputFiles(f); await page.waitForTimeout(700); await put("logphotos")
+  await page.goto(BASE + "/review/" + MINE); await page.getByRole("button", { name: "edit", exact: true }).click(); await page.getByLabel("Add photos").setInputFiles(f); await page.waitForTimeout(700)
+  const form = page.getByRole("form", { name: "Edit your review" }); await form.scrollIntoViewIfNeeded(); await form.evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 60)); await page.waitForTimeout(300); await put("editphotos")
+  await form.getByRole("button", { name: "save" }).click(); await page.waitForTimeout(1500); await page.reload(); await page.waitForTimeout(1200); await put("swiper")
+  await page.getByLabel("Add a comment").fill("so good, going back"); await page.getByRole("button", { name: "Send" }).click(); await page.waitForTimeout(1200); await page.getByLabel("Add a comment").evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 300)); await page.waitForTimeout(300); await put("conversation")
+})
+
 test("share card", async ({ browser }) => {
   const c = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 }); const page = await c.newPage()
   await page.goto(BASE + "/auth/login"); await page.waitForTimeout(800)
